@@ -83,10 +83,6 @@ public class EllipsizingTextView extends TextView {
     }
 
     private void resetText() {
-        if (isInEditMode()) {
-            isStale = false;
-            return;
-        }
         String workingText = fullText;
         if (maxLines != -1) {
             Layout layout = createWorkingLayout(workingText);

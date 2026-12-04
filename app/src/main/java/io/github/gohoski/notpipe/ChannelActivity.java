@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
-import android.os.AsyncTask;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.Menu;
@@ -37,6 +36,7 @@ import io.github.gohoski.notpipe.data.Channel;
 import io.github.gohoski.notpipe.data.VideoInfo;
 import io.github.gohoski.notpipe.ui.VideoAdapter;
 import io.github.gohoski.notpipe.util.ImageLoader;
+import io.github.gohoski.notpipe.util.LegacyTask;
 
 /**
  * Created by Gleb on 12.03.2026.
@@ -304,7 +304,7 @@ public class ChannelActivity extends Activity {
         }
     }
 
-    private class LoadChannelTask extends AsyncTask<String, Void, Channel> {
+    private class LoadChannelTask extends LegacyTask<String, Void, Channel> {
         private boolean contentUnavailable;
 
         @Override
@@ -368,7 +368,7 @@ public class ChannelActivity extends Activity {
         }
     }
 
-    private class LoadChannelVideosFallbackTask extends AsyncTask<String, Void, Integer> {
+    private class LoadChannelVideosFallbackTask extends LegacyTask<String, Void, Integer> {
         @Override
         protected void onPreExecute() {
             findViewById(R.id.loading).setVisibility(View.VISIBLE);
@@ -441,7 +441,7 @@ public class ChannelActivity extends Activity {
         }
     }
 
-    private class LoadVideosTask extends AsyncTask<String, Void, List<VideoInfo>> {
+    private class LoadVideosTask extends LegacyTask<String, Void, List<VideoInfo>> {
         @Override
         protected void onPreExecute() {
             findViewById(R.id.videos_loading).setVisibility(View.VISIBLE);

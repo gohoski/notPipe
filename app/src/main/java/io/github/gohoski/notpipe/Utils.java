@@ -276,7 +276,7 @@ public class Utils {
 
     /**
      * Blocks the current thread until the internet is available.
-     * Safe to run in AsyncTask doInBackground.
+     * Safe to run in a background task.
      */
     public static void waitForConnection(Context context) throws IOException {
         if (context == null) return;
@@ -287,7 +287,6 @@ public class Utils {
             try {
                 Thread.sleep(1000);
             } catch (InterruptedException e) {
-                // If the user closes the app, the AsyncTask gets cancelled and interrupts the sleep
                 Thread.currentThread().interrupt();
                 throw new IOException("Request cancelled while waiting for network");
             }

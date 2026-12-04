@@ -3,8 +3,8 @@ package io.github.gohoski.notpipe;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Rect;
 import android.graphics.Typeface;
-import android.os.AsyncTask;
 import android.os.Bundle;
 import android.os.Handler;
 import android.text.Editable;
@@ -17,14 +17,10 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewParent;
-import android.view.inputmethod.EditorInfo;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.AbsListView;
 import android.widget.AdapterView;
 import android.widget.AutoCompleteTextView;
 import android.widget.GridView;
-import android.widget.HorizontalScrollView;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -56,6 +52,8 @@ import io.github.gohoski.notpipe.ui.VideoAdapter;
 import io.github.gohoski.notpipe.util.ChannelIconResolver;
 import io.github.gohoski.notpipe.util.ImageLoader;
 import io.github.gohoski.notpipe.util.InstancesUpdater;
+import io.github.gohoski.notpipe.util.LegacyTask;
+import io.github.gohoski.notpipe.util.SearchKeyboard;
 
 public class MainActivity extends Activity implements InstancesUpdater.OnInstancesUpdatedListener {
     private static final String STATE_SEARCH_QUERY = "search_query";
@@ -289,17 +287,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
                 searchBtn.performClick();
             }
         });
-        searchQuery.setOnEditorActionListener(new TextView.OnEditorActionListener() {
-            @Override
-            public boolean onEditorAction(TextView v, int actionId, KeyEvent event) {
-                if (actionId == EditorInfo.IME_ACTION_SEARCH ||
-                        (event != null && event.getAction() == KeyEvent.ACTION_DOWN && event.getKeyCode() == KeyEvent.KEYCODE_ENTER)) {
-                    searchBtn.performClick();
-                    return true;
-                }
-                return false;
-            }
-        });
+        SearchKeyboard.bindSearchAction(searchQuery, searchBtn);
 
         searchBtn.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -607,10 +595,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
     }
 
     private void hideKeyboard() {
-        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-        if (imm != null && searchQuery != null) {
-            imm.hideSoftInputFromWindow(searchQuery.getWindowToken(), 0);
-        }
+        SearchKeyboard.hideSoftInput(searchQuery);
     }
 
     @Override
@@ -648,7 +633,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
         ConfigManager.getInstance().saveConfig(config);
 
         final Context appContext = getApplicationContext();
-        new AsyncTask<Void, Void, Void>() {
+        new LegacyTask<Void, Void, Void>() {
             @Override
             protected Void doInBackground(Void... params) {
                 VideoStorage.clearOlderThan(appContext, CACHE_MAX_AGE);
@@ -838,31 +823,19 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
         if (subscriptionsListView != null && subscriptionsListView.getVisibility() != View.VISIBLE) return;
         if (!channelsStrip.isShown()) return;
 
-        HorizontalScrollView scroll = (HorizontalScrollView) channelsStrip.getParent();
-        if (scroll == null || scroll.getHeight() == 0 || scroll.getWidth() == 0) return;
-
-        int visibleLeft = scroll.getScrollX();
-        int visibleRight = visibleLeft + scroll.getWidth();
+        Rect visibleBounds = new Rect();
+        boolean stripVisible = channelsStrip.getLocalVisibleRect(visibleBounds);
 
         for (int i = 0; i < channelsStrip.getChildCount(); i++) {
             View child = channelsStrip.getChildAt(i);
-            if (child == null || child.getWidth() == 0) continue;
-
-            int childLeft = 0;
-            View curr = child;
-            while (curr != null && curr != scroll) {
-                childLeft += curr.getLeft();
-                ViewParent currParent = curr.getParent();
-                curr = (currParent instanceof View) ? (View) currParent : null;
-            }
-            if (curr != scroll) continue;
-            int childRight = childLeft + child.getWidth();
+            if (child == null || child.getWidth() == 0 || child.getHeight() == 0) continue;
 
             if (channelTiles.size() > i) {
                 ChannelTile tile = channelTiles.get(i);
                 if (tile == null) continue;
 
-                boolean isVisible = (childRight > visibleLeft && childLeft < visibleRight);
+                boolean isVisible = stripVisible && visibleBounds.intersects(
+                        child.getLeft(), child.getTop(), child.getRight(), child.getBottom());
 
                 if (isVisible) {
                     if (!tile.iconRequested) {
@@ -1163,7 +1136,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
     }
 
     /**
-     * Rebuilds the horizontal history strip from cached history videos.
+     * Rebuilds the history strip from cached history videos.
      * Uses the dedicated small item_history layout (160dip fixed width,
      * thumbnail is 16:9 so ~90dip tall). Thumbnails are NOT loaded here;
      * checkVisibleHistoryItems() loads only the on-screen ones, same as
@@ -1250,31 +1223,19 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
         if (meHistoryScroll == null || meHistoryScroll.getVisibility() != View.VISIBLE) return;
         if (!meHistoryStrip.isShown()) return;
 
-        HorizontalScrollView scroll = (HorizontalScrollView) meHistoryStrip.getParent();
-        if (scroll == null || scroll.getHeight() == 0 || scroll.getWidth() == 0) return;
-
-        int visibleLeft = scroll.getScrollX();
-        int visibleRight = visibleLeft + scroll.getWidth();
+        Rect visibleBounds = new Rect();
+        boolean stripVisible = meHistoryStrip.getLocalVisibleRect(visibleBounds);
 
         for (int i = 0; i < meHistoryStrip.getChildCount(); i++) {
             View child = meHistoryStrip.getChildAt(i);
-            if (child == null || child.getWidth() == 0) continue;
-
-            int childLeft = 0;
-            View curr = child;
-            while (curr != null && curr != scroll) {
-                childLeft += curr.getLeft();
-                ViewParent currParent = curr.getParent();
-                curr = (currParent instanceof View) ? (View) currParent : null;
-            }
-            if (curr != scroll) continue;
-            int childRight = childLeft + child.getWidth();
+            if (child == null || child.getWidth() == 0 || child.getHeight() == 0) continue;
 
             if (historyTiles.size() > i) {
                 HistoryTile tile = historyTiles.get(i);
                 if (tile == null) continue;
 
-                boolean isVisible = (childRight > visibleLeft && childLeft < visibleRight);
+                boolean isVisible = stripVisible && visibleBounds.intersects(
+                        child.getLeft(), child.getTop(), child.getRight(), child.getBottom());
 
                 if (isVisible) {
                     if (!tile.thumbRequested) {
@@ -1459,7 +1420,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
         return super.onOptionsItemSelected(item);
     }
 
-    private class SearchTask extends AsyncTask<String, Void, SearchResult> {
+    private class SearchTask extends LegacyTask<String, Void, SearchResult> {
         @Override
         protected SearchResult doInBackground(String... params) {
             SearchResult result = new SearchResult();
@@ -1507,7 +1468,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
         Exception error;
     }
 
-    private class PopularTask extends AsyncTask<Void, Void, PopularResult> {
+    private class PopularTask extends LegacyTask<Void, Void, PopularResult> {
         @Override
         protected PopularResult doInBackground(Void... params) {
             PopularResult result = new PopularResult();
@@ -1590,7 +1551,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
         Exception error;
     }
 
-    private class SubscriptionsTask extends AsyncTask<Void, Void, SubscriptionsResult> {
+    private class SubscriptionsTask extends LegacyTask<Void, Void, SubscriptionsResult> {
         @Override
         protected SubscriptionsResult doInBackground(Void... params) {
             SubscriptionsResult result = new SubscriptionsResult();
@@ -1664,7 +1625,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
         Exception error;
     }
 
-    private class ChannelVideosTask extends AsyncTask<Object, Void, ChannelVideosResult> {
+    private class ChannelVideosTask extends LegacyTask<Object, Void, ChannelVideosResult> {
         @Override
         protected ChannelVideosResult doInBackground(Object... params) {
             ChannelVideosResult result = new ChannelVideosResult();
@@ -1737,7 +1698,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
         Exception error;
     }
 
-    private class AuthChannelTask extends AsyncTask<Void, Void, AuthChannelResult> {
+    private class AuthChannelTask extends LegacyTask<Void, Void, AuthChannelResult> {
         @Override
         protected AuthChannelResult doInBackground(Void... params) {
             AuthChannelResult result = new AuthChannelResult();
@@ -1779,7 +1740,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
         Exception error;
     }
 
-    private class HistoryTask extends AsyncTask<Void, Void, HistoryResult> {
+    private class HistoryTask extends LegacyTask<Void, Void, HistoryResult> {
         @Override
         protected HistoryResult doInBackground(Void... params) {
             HistoryResult result = new HistoryResult();

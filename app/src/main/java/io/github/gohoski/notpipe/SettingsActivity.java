@@ -5,7 +5,6 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
-import android.os.AsyncTask;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
@@ -21,6 +20,7 @@ import io.github.gohoski.notpipe.config.Config;
 import io.github.gohoski.notpipe.config.ConfigManager;
 import io.github.gohoski.notpipe.ui.InstanceSection;
 import io.github.gohoski.notpipe.util.InstancesUpdater;
+import io.github.gohoski.notpipe.util.LegacyTask;
 
 /**
  * Settings activity for managing API instances and app settings.
@@ -223,7 +223,7 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
     }
 
     private void clearVideoCache() {
-        new AsyncTask<Void, Void, Long>() {
+        new LegacyTask<Void, Void, Long>() {
             @Override
             protected Long doInBackground(Void... params) {
                 return VideoStorage.clearAll(context);

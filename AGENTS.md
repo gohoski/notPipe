@@ -1,15 +1,15 @@
-Coding agent instructions for the notPipe project—a YouTube client for legacy Android (1.5+).
+Coding agent instructions for the notPipe project—a YouTube client for legacy Android.
 
 ## Project Overview
 
-notPipe is a YouTube client targeting Android 1.5 (API 3) and above. It uses multiple APIs (Invidious, yt2009, Piped, YtAPILegacy) with random instance selection to combat YouTube blocks. The app uses Java 1.5 for compatibility with Android <=2.2.
+notPipe is a YouTube client for legacy Android. Its minimum SDK is Android 1.0 (API 1). It uses multiple APIs (Invidious, yt2009, Piped, YtAPILegacy) with random instance selection to combat YouTube blocks. The app uses Java 1.5 for compatibility with Android <=2.2.
 
 ## Build & Test Commands
 Please **do not try to use build commands** as they will not work correctly. The user will build the project by themselves.
 
 ### Build Environment
 - Android Studio 2.3.2 (recommended for Android <2.2 development)
-- Gradle 2.3.2, compileSdkVersion 25, targetSdkVersion 25, minSdkVersion 3 (Android 1.5)
+- Gradle 3.3, Android Gradle Plugin 2.3.2, compileSdkVersion 29, targetSdkVersion 25, minSdkVersion 1
 - Build Tools 25.0.0
 
 ## Code Style Guidelines
@@ -52,7 +52,7 @@ Please **do not try to use build commands** as they will not work correctly. The
 
 ### Error Handling
 - Use checked exceptions (`IOException`) for network/IO operations
-- Wrap exceptions in result objects for AsyncTask (see `SearchResult` pattern)
+- Wrap background task exceptions in result objects (see `SearchResult`)
 - Log errors with `e.printStackTrace()` in background threads
 - Show user-friendly errors via `Toast.makeText()`
 - Use `IllegalStateException` for programming errors (e.g., Manager not initialized)
@@ -69,7 +69,7 @@ Please **do not try to use build commands** as they will not work correctly. The
 ### Network Operations
 - Always use `HttpClient` for HTTP requests
 - Use `HttpRequest.Builder` for building requests with parameters/bodies
-- All network operations must be on background threads (AsyncTask)
+- Run network operations on background threads (see `LegacyTask`)
 - Timeout is defined in `HttpClient.TIMEOUT`
 
 ### UI Conventions
