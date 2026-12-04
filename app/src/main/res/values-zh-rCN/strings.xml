@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="thousands_suffix">K</string>
+    <string name="millions_suffix">M</string>
+    <string name="billions_suffix">B</string>
+    <string name="decimal_separator">.</string>
+    <string name="percent">%1$d%%</string>
+    <string name="just_now">刚刚</string>
+    <plurals name="seconds_ago">
+        <item quantity="other">%d秒前</item>
+    </plurals>
+    <plurals name="minutes_ago">
+        <item quantity="other">%d分钟前</item>
+    </plurals>
+    <plurals name="hours_ago">
+        <item quantity="other">%d小时前</item>
+    </plurals>
+    <plurals name="days_ago">
+        <item quantity="other">%d天前</item>
+    </plurals>
+    <plurals name="weeks_ago">
+        <item quantity="other">%d周前</item>
+    </plurals>
+    <plurals name="months_ago">
+        <item quantity="other">%d个月前</item>
+    </plurals>
+    <plurals name="years_ago">
+        <item quantity="other">%d年前</item>
+    </plurals>
+    <string name="no_popular">搜些感兴趣的视频吧</string>
+    <string name="no_popular_">未找到热门视频。</string>
+    <string name="related">相关视频</string>
+    <string name="comments">评论</string>
+    <string name="like">点赞</string>
+    <string name="share">分享</string>
+    <string name="views">%s次观看</string>
+    <string name="playback_via">通过%s播放 &gt;</string>
+    <string name="settings">设置</string>
+    <string name="about">关于</string>
+    <string name="instances">服务实例</string>
+    <string name="show_instance_list">显示实例列表</string>
+    <string name="playback">播放</string>
+    <string name="video_quality">视频画质</string>
+    <string name="update_instances_url">从网址更新实例列表</string>
+    <string name="update_freq">更新频率</string>
+    <string-array name="update_freq_">
+        <item>每次打开应用时</item>
+        <item>每天</item>
+        <item>每2天</item>
+        <item>每3天</item>
+    </string-array>
+    <string name="update">更新</string>
+    <string name="quality_recommend">为保证播放流畅，建议选择360p。</string>
+    <string name="video_player">视频播放器</string>
+    <string-array name="video_player_">
+        <item>内置播放器</item>
+        <item>外部播放器</item>
+    </string-array>
+    <string name="video_player_desc"><b>内置播放器</b>使用系统自带的播放器在应用内播放。<b>外部播放器</b>会在你选择的其他应用中打开视频（例如MX Player）。<i>如果视频无法播放，请安装MX Player并切换到外部播放器。如果无法使用MX Player或播放卡顿，请试试下方的<b>转码</b>功能。</i></string>
+    <string name="stream_playback">在线播放</string>
+    <string name="stream_playback_desc">关闭后，视频会先下载到本地再播放，有时可以提高播放稳定性。优先使用SD卡；没有可用的SD卡时，视频会缓存到内部存储。</string>
+    <string name="instance_exist">该实例已存在</string>
+    <string name="incorrect_url">请输入有效的网址</string>
+    <string name="url">输入网址</string>
+    <string name="updating_instances">正在更新实例列表</string>
+    <string name="conversion">转码</string>
+    <string name="conversion_">如果设备不支持H.264，且MX Player播放卡顿或无法使用的话，可以尝试转码呢~只有yt2009和YtAPILegacy实例支持转码。<b>如果视频能正常播放，大约就不用开启了。</b></string>
+    <string name="convert_videos">对视频转码</string>
+    <string name="video_codec">视频编码</string>
+    <string name="setting_footer">notPipe：适用于旧版Android的YouTube客户端\n▶ github.com/gohoski/notPipe\n▶ t.me/AppDataApps</string>
+    <string name="loading">正在加载</string>
+    <string name="about_">适用于旧版Android的YouTube客户端。用心制作，希望能一直做下去呢~\n▶ github.com/gohoski/notPipe\n▶ t.me/AppDataApps\n\n本应用采用WTFPL许可证。详情请参阅www.wtfpl.net。\n本项目使用的NNJSON库采用下方的MIT许可证。</string>
+    <string name="dead_instance">实例%s不可用，正在切换</string>
+    <string name="select_ins">选择实例</string>
+    <string name="desc">简介</string>
+    <string name="loading_">（加载中）</string>
+    <string name="conv_long">转码可能需要一些时间，请稍候。</string>
+    <string name="cache">缓存</string>
+    <string name="clear_video_cache">清除视频缓存</string>
+    <string name="auto_clear_cache">自动清理旧的视频缓存</string>
+    <string name="auto_clear_cache_desc">打开应用时清理超过一天的视频缓存。播放视频时不会清理。</string>
+    <string name="clear_cache_confirm">删除所有缓存视频（%s）？</string>
+    <string name="clear_cache_empty">没有找到缓存视频</string>
+    <string name="clear_cache_done">已释放%s空间</string>
+    <string name="storage_unavailable">无法访问存储空间来缓存视频</string>
+    <string name="storage_space">可用空间不足，无法缓存视频</string>
+    <string name="sd_card">请插入SD卡后继续</string>
+    <string name="ins_upd">实例列表已更新</string>
+    <string name="subscribers">%s位订阅者</string>
+    <string name="full_screen">全屏</string>
+    <string name="download">下载</string>
+    <string name="channel">频道</string>
+    <string name="no_quality">所选画质不可用，正在尝试360p</string>
+    <string name="content_unavailable">此内容不可用</string>
+    <string name="metadata_fail">无法加载视频详情，请重试</string>
+    <string name="async_uri">异步初始化播放器</string>
+    <string name="async_uri_">此选项可能缓解部分Android 4.0–4.3设备上的卡死问题。如果应用在播放开始前会卡住几秒，请开启此选项。</string>
+    <string name="sd_card_space">SD卡可用空间不足</string>
+    <string name="unsupported_format">设备不支持此格式，请尝试切换画质或播放器吧。</string>
+    <string name="confirm_exit">再按一次返回键退出</string>
+    <string name="no_videos">未找到视频</string>
+    <string name="no_comments">未找到评论</string>
+    <string name="no_related">未找到相关视频</string>
+    <string name="experimental_1080">1080p仍处于试验阶段，建议使用更稳定的720p</string>
+    <string name="long_360">视频超过一小时，正在切换到360p</string>
+    <string name="for_you">为你推荐</string>
+    <string name="videos">视频</string>
+    <string name="hq_long">处理%sp视频可能需要一些时间，请稍候。</string>
+    <string name="select_quality">选择视频画质</string>
+    <string name="general">常规</string>
+    <string name="force_landscape">全屏时强制横屏</string>
+    <string name="hide_shorts">隐藏Shorts短视频</string>
+    <string name="hide_shorts_length">隐藏时长低于以下值的视频</string>
+    <string name="hide_shorts_recommendations">在推荐中隐藏Shorts</string>
+    <string name="hide_shorts_subscriptions">在订阅中隐藏Shorts</string>
+    <string name="latest">最新</string>
+    <string name="popular">热门</string>
+    <string name="download_speed">%d KB/s</string>
+    <string name="download_progress_percent">%1$d%%（%2$d KB/s）</string>
+    <string name="download_progress_mb">%1$.1f MB（%2$d KB/s）</string>
+    <string name="share_menu_title">分享方式</string>
+    <string name="copy_link">复制链接</string>
+    <string name="link_copied">链接已复制到剪贴板</string>
+    <string name="downloading">正在下载视频…</string>
+    <string name="resolving_stream">正在获取播放地址…</string>
+    <string name="download_complete">下载完成：%s</string>
+    <string name="download_failed">下载失败</string>
+    <string name="download_speed_only">%1$d KB/s</string>
+    <string name="download_folder">下载目录</string>
+    <string name="instance">实例</string>
+    <string name="auto">自动</string>
+    <string name="invalid_path">请输入有效的文件夹绝对路径</string>
+    <string name="download_instance_failed">无法从%s获取播放地址</string>
+    <string name="auth_choose">选择登录方式</string>
+    <string name="ytfixer">YTFixer</string>
+    <string name="ytfixer_desc">使用较新的手机或电脑扫描二维码登录</string>
+    <string name="yt2009">yt2009</string>
+    <string name="yt2009_desc">需要用电脑登录，但可轻松自行部署</string>
+    <string name="auth_start">继续</string>
+    <string name="auth_code_label">设备代码：</string>
+    <string name="auth_check_status">检查登录状态</string>
+    <string name="auth_status_waiting">尚未登录，请稍后再检查。</string>
+    <string name="auth_status_inited">登录后继续</string>
+    <string name="auth_success">登录成功！</string>
+    <string name="auth_desc_yt2009">在较新的电脑上打开下方网址，按提示完成登录。</string>
+    <string name="auth_desc_ytfixer">用手机扫描二维码，或打开下方链接并输入设备代码，为应用授予账号访问权限。</string>
+    <string name="login">登录</string>
+    <string name="logout">退出登录</string>
+    <string name="subscribe">订阅</string>
+    <string name="subscribed">已订阅</string>
+    <string name="rating_failed">无法提交评价</string>
+    <string name="subscription_failed">无法更新订阅状态</string>
+    <string name="subscriptions_empty">你订阅的频道最近没有发布视频</string>
+    <string name="instance_warn">此实例可能获得对你账号的完整访问权限。请只使用你信任的实例！</string>
+    <string name="not_logged_in">登录后查看你的YouTube个人资料</string>
+    <string name="tab_home">首页</string>
+    <string name="tab_subscriptions">订阅</string>
+    <string name="tab_you">我的</string>
+    <string name="history">观看历史</string>
+    <string name="subscriptions_hint">登录后查看你的订阅</string>
+    <string name="logged_in">已登录</string>
+    <string name="logged_out">已退出登录</string>
+    <string name="logout_failed">退出登录失败</string>
+    <string name="search_failed">搜索失败：%s</string>
+    <string name="subscriptions_failed">无法加载订阅：%s</string>
+    <string name="channel_videos_failed">无法加载频道视频：%s</string>
+    <string name="update_failed">更新失败：%s</string>
+    <string name="no_auth_session">没有正在进行的登录会话</string>
+    <string name="auth_failed">登录失败：%s</string>
+    <string name="auth_check_failed">检查登录状态失败：%s</string>
+    <string name="auth_unknown_state">登录状态未知</string>
+    <string name="ytfixer_not_implemented">暂不支持通过YTFixer登录，请使用yt2009</string>
+    <string name="stream_failed_retries">多次尝试后仍无法加载视频流。</string>
+    <string name="stream_timeout_retries">多次尝试后，视频流仍然超时。</string>
+    <string name="wait_for_load">请等待视频加载完成</string>
+    <string name="all_instances_failed">所有实例都无法提供此视频。</string>
+    <string name="instance_connect_failed">无法连接到此实例。</string>
+    <string name="fetch_video_url_failed">无法获取视频地址</string>
+    <string name="download_failed_retries">多次尝试后仍无法下载。</string>
+</resources>
