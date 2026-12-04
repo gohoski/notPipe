@@ -1,7 +1,6 @@
 package io.github.gohoski.notpipe;
 
 import android.app.Activity;
-import android.os.AsyncTask;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
@@ -23,6 +22,7 @@ import io.github.gohoski.notpipe.api.Yt2009;
 import io.github.gohoski.notpipe.config.ConfigManager;
 import io.github.gohoski.notpipe.data.Account;
 import io.github.gohoski.notpipe.data.AuthPrompt;
+import io.github.gohoski.notpipe.util.LegacyTask;
 
 /**
  * Created by Gleb on 29.08.2026.
@@ -235,7 +235,7 @@ public class LoginActivity extends Activity {
         }
     }
 
-    private class StartAuthTask extends AsyncTask<String, Void, StartResult> {
+    private class StartAuthTask extends LegacyTask<String, Void, StartResult> {
         @Override
         protected StartResult doInBackground(String... params) {
             StartResult result = new StartResult();
@@ -278,7 +278,7 @@ public class LoginActivity extends Activity {
         Exception error;
     }
 
-    private class CheckAuthTask extends AsyncTask<Void, Void, CheckResult> {
+    private class CheckAuthTask extends LegacyTask<Void, Void, CheckResult> {
         @Override
         protected CheckResult doInBackground(Void... params) {
             CheckResult result = new CheckResult();

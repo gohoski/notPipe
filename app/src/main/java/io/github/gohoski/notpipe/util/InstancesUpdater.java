@@ -1,7 +1,6 @@
 package io.github.gohoski.notpipe.util;
 
 import android.content.Context;
-import android.os.AsyncTask;
 import android.widget.Toast;
 
 import java.util.ArrayList;
@@ -49,7 +48,7 @@ public class InstancesUpdater {
         void onInstancesUpdated();
     }
 
-    private class UpdateInstancesTask extends AsyncTask<Void, Void, Boolean> {
+    private class UpdateInstancesTask extends LegacyTask<Void, Void, Boolean> {
         private Loading load;
         private Exception error;
 

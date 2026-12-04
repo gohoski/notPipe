@@ -11,7 +11,6 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.media.MediaPlayer;
 import android.net.Uri;
-import android.os.AsyncTask;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
@@ -72,6 +71,7 @@ import io.github.gohoski.notpipe.ui.CommentAdapter;
 import io.github.gohoski.notpipe.ui.VideoAdapter;
 import io.github.gohoski.notpipe.util.ChannelIconResolver;
 import io.github.gohoski.notpipe.util.ImageLoader;
+import io.github.gohoski.notpipe.util.LegacyTask;
 
 public class VideoActivity extends Activity {
     String videoId;
@@ -562,11 +562,13 @@ public class VideoActivity extends Activity {
     private boolean hasSoftwareKeys() {
         if (NotPipe.SDK < 14) return false;
         try {
-            // If the device has physical Menu and Back buttons, it does not use an on-screen nav bar.
-            // This prevents the black bar glitch on devices like Samsung tablets.
-            android.view.ViewConfiguration viewConfig = android.view.ViewConfiguration.get(this);
+            Class viewConfigurationClass = Class.forName("android.view.ViewConfiguration");
+            android.view.ViewConfiguration viewConfig = (android.view.ViewConfiguration) viewConfigurationClass
+                    .getMethod("get", Context.class).invoke(null, this);
             boolean hasMenuKey = ((Boolean) viewConfig.getClass().getMethod("hasPermanentMenuKey").invoke(viewConfig));
-            boolean hasBackKey = android.view.KeyCharacterMap.deviceHasKey(android.view.KeyEvent.KEYCODE_BACK);
+            Class keyCharacterMapClass = Class.forName("android.view.KeyCharacterMap");
+            boolean hasBackKey = ((Boolean) keyCharacterMapClass.getMethod("deviceHasKey", int.class)
+                    .invoke(null, Integer.valueOf(KeyEvent.KEYCODE_BACK))).booleanValue();
             return !hasMenuKey && !hasBackKey;
         } catch (Exception e) {
             return true;
@@ -657,7 +659,7 @@ public class VideoActivity extends Activity {
                     watchtimeReady = false;
                     watchtimeToken = null;
                     lastWatchtimePosition = 0;
-                    new AsyncTask<Void, Void, Void>() {
+                    new LegacyTask<Void, Void, Void>() {
                         @Override
                         protected Void doInBackground(Void... params) {
                             try {
@@ -694,7 +696,7 @@ public class VideoActivity extends Activity {
             if (!watchtimeReady) return;
             final String token = watchtimeToken;
             final String id = videoId;
-            new AsyncTask<Void, Void, Void>() {
+            new LegacyTask<Void, Void, Void>() {
                 @Override
                 protected Void doInBackground(Void... params) {
                     try {
@@ -735,7 +737,9 @@ public class VideoActivity extends Activity {
         if (likeButton != null) {
             int likeRes = currentRating == 1 ? R.drawable.ic_liked : R.drawable.ic_like;
             try {
-                likeButton.setCompoundDrawablesWithIntrinsicBounds(likeRes, 0, 0, 0);
+                android.graphics.drawable.Drawable likeDrawable = getResources().getDrawable(likeRes);
+                likeDrawable.setBounds(0, 0, likeDrawable.getIntrinsicWidth(), likeDrawable.getIntrinsicHeight());
+                likeButton.setCompoundDrawables(likeDrawable, null, null, null);
             } catch (Exception ignored) {}
         }
         if (dislikeButton instanceof ImageView) {
@@ -1130,7 +1134,6 @@ public class VideoActivity extends Activity {
         stopPositionTracking();
         releaseImageViews();
 
-        // Cancel all running AsyncTasks to stop background operations
         if (loadVideoTask != null) loadVideoTask.cancel(true);
         if (resolveStreamTask != null) resolveStreamTask.cancel(true);
         if (downloadVideoTask != null) downloadVideoTask.cancel(true);
@@ -1243,7 +1246,7 @@ public class VideoActivity extends Activity {
     }
 
     private boolean isTablet() {
-        return getResources().getBoolean(R.bool.is_tablet);
+        return "true".equals(getResources().getString(R.string.is_tablet));
     }
 
     @Override
@@ -1875,7 +1878,8 @@ public class VideoActivity extends Activity {
         if (relatedLoaded || video == null) return;
         TextView noRelatedView = (TextView) findViewById(R.id.no_related);
         if (isAuthorized()) {
-            if (loadPersonalizedRelatedTask != null && loadPersonalizedRelatedTask.getStatus() != AsyncTask.Status.FINISHED) return;
+            if (loadPersonalizedRelatedTask != null
+                    && loadPersonalizedRelatedTask.getStatus() != LegacyTask.Status.FINISHED) return;
             relatedLoading.setVisibility(View.VISIBLE);
             if (noRelatedView != null) noRelatedView.setVisibility(View.GONE);
             triggerLayoutFix(relatedLoading);
@@ -1892,7 +1896,7 @@ public class VideoActivity extends Activity {
             if (noRelatedView != null) noRelatedView.setVisibility(View.GONE);
             triggerLayoutFix(relatedList);
         } else {
-            if (loadRelatedTask != null && loadRelatedTask.getStatus() != AsyncTask.Status.FINISHED) return;
+        if (loadRelatedTask != null && loadRelatedTask.getStatus() != LegacyTask.Status.FINISHED) return;
             relatedLoading.setVisibility(View.VISIBLE);
             if (noRelatedView != null) noRelatedView.setVisibility(View.GONE);
             triggerLayoutFix(relatedLoading);
@@ -1911,7 +1915,7 @@ public class VideoActivity extends Activity {
             commentsLoaded = true;
             triggerLayoutFix(commentsList);
         } else {
-            if (loadCommentsTask != null && loadCommentsTask.getStatus() != AsyncTask.Status.FINISHED) return;
+            if (loadCommentsTask != null && loadCommentsTask.getStatus() != LegacyTask.Status.FINISHED) return;
             commentsLoading.setVisibility(View.VISIBLE);
             triggerLayoutFix(commentsLoading);
             loadCommentsTask = new LoadCommentsTask();
@@ -2362,23 +2366,23 @@ public class VideoActivity extends Activity {
         instanceRow.addView(instanceButton, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         layout.addView(instanceRow);
 
+        final Button confirmButton = new Button(context);
+        confirmButton.setText(android.R.string.ok);
+        layout.addView(confirmButton);
+
         ScrollView scroll = new ScrollView(context);
         scroll.addView(layout);
 
         AlertDialog.Builder builder = new AlertDialog.Builder(context)
                 .setTitle(R.string.download)
                 .setView(scroll)
-                .setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface dialogInterface, int i) {}
-                })
                 .setNegativeButton(android.R.string.cancel, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface dialogInterface, int i) {}
                 });
         final AlertDialog dialog = builder.create();
         dialog.show();
 
-        // Override positive button to validate folder path before dismissing
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+        confirmButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 String path = folderEdit.getText().toString().trim();
@@ -2437,7 +2441,7 @@ public class VideoActivity extends Activity {
         userDownloadTask.execute(videoId);
     }
 
-    private class UserDownloadTask extends AsyncTask<String, Integer, File> {
+    private class UserDownloadTask extends LegacyTask<String, Integer, File> {
         private final String quality;
         private final VideoStream pinnedInstance;
         private android.app.ProgressDialog progressDialog;
@@ -2764,7 +2768,7 @@ public class VideoActivity extends Activity {
         }
     }
 
-    private class LoadVideoTask extends AsyncTask<String, Void, Video> {
+    private class LoadVideoTask extends LegacyTask<String, Void, Video> {
         private boolean contentUnavailable;
 
         @Override
@@ -2800,7 +2804,7 @@ public class VideoActivity extends Activity {
         }
     }
 
-    private class ResolveStreamTask extends AsyncTask<String, String, String> {
+    private class ResolveStreamTask extends LegacyTask<String, String, String> {
         private VideoStream targetInstance;
         private VideoStream[] successInstance = new VideoStream[1];
         private String errorMessage;
@@ -3039,7 +3043,7 @@ public class VideoActivity extends Activity {
         }
     }
 
-    private class DownloadVideoTask extends AsyncTask<String, Integer, File> {
+    private class DownloadVideoTask extends LegacyTask<String, Integer, File> {
         private TextView progressView;
         private boolean storageUnavailable = false;
         private boolean noSpaceError = false;
@@ -3198,7 +3202,7 @@ public class VideoActivity extends Activity {
         }
     }
 
-    private class LoadCommentsTask extends AsyncTask<String, Void, List<Comment>> {
+    private class LoadCommentsTask extends LegacyTask<String, Void, List<Comment>> {
         @Override
         protected List<Comment> doInBackground(String... params) {
             try {
@@ -3236,7 +3240,7 @@ public class VideoActivity extends Activity {
         }
     }
 
-    private class LoadPersonalizedRelatedTask extends AsyncTask<String, Void, List<VideoInfo>> {
+    private class LoadPersonalizedRelatedTask extends LegacyTask<String, Void, List<VideoInfo>> {
         @Override
         protected List<VideoInfo> doInBackground(String... params) {
             try {
@@ -3275,14 +3279,14 @@ public class VideoActivity extends Activity {
                 if (noRelatedView != null) noRelatedView.setVisibility(View.GONE);
                 triggerLayoutFix(relatedList);
             } else {
-                if (loadRelatedTask != null && loadRelatedTask.getStatus() != AsyncTask.Status.FINISHED) return;
+                if (loadRelatedTask != null && loadRelatedTask.getStatus() != LegacyTask.Status.FINISHED) return;
                 loadRelatedTask = new LoadRelatedTask();
                 loadRelatedTask.execute(videoId);
             }
         }
     }
 
-    private class LoadRelatedTask extends AsyncTask<String, Void, List<VideoInfo>> {
+    private class LoadRelatedTask extends LegacyTask<String, Void, List<VideoInfo>> {
         @Override
         protected List<VideoInfo> doInBackground(String... params) {
             try {
@@ -3317,7 +3321,7 @@ public class VideoActivity extends Activity {
         }
     }
 
-    private class LoadRatingTask extends AsyncTask<String, Void, Integer> {
+    private class LoadRatingTask extends LegacyTask<String, Void, Integer> {
         @Override
         protected Integer doInBackground(String... params) {
             try {
@@ -3344,7 +3348,7 @@ public class VideoActivity extends Activity {
         }
     }
 
-    private class RateVideoTask extends AsyncTask<String, Void, Boolean> {
+    private class RateVideoTask extends LegacyTask<String, Void, Boolean> {
         private final int targetRating;
 
         RateVideoTask(int targetRating) {
@@ -3397,7 +3401,7 @@ public class VideoActivity extends Activity {
         }
     }
 
-    private class LoadSubscriptionTask extends AsyncTask<String, Void, Boolean> {
+    private class LoadSubscriptionTask extends LegacyTask<String, Void, Boolean> {
         @Override
         protected void onPreExecute() {
             if (subscribeButton != null) subscribeButton.setEnabled(false);
@@ -3433,7 +3437,7 @@ public class VideoActivity extends Activity {
         }
     }
 
-    private class SubscribeTask extends AsyncTask<String, Void, Boolean> {
+    private class SubscribeTask extends LegacyTask<String, Void, Boolean> {
         private final boolean targetSubscribe;
 
         SubscribeTask(boolean targetSubscribe) {

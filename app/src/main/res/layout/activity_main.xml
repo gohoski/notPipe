@@ -95,26 +95,7 @@
                 android:layout_height="fill_parent"
                 android:orientation="vertical">
 
-                <HorizontalScrollView
-                    android:id="@+id/channels_header"
-                    android:layout_width="fill_parent"
-                    android:layout_height="wrap_content"
-                    android:fadingEdge="horizontal"
-                    android:fadingEdgeLength="16dip"
-                    android:scrollbars="none"
-                    android:background="@drawable/bg_channels_header"
-                    android:visibility="gone">
-
-                    <LinearLayout
-                        android:id="@+id/channels_strip"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:paddingLeft="4dip"
-                        android:paddingRight="4dip"
-                        android:paddingTop="8dip"
-                        android:paddingBottom="6dip" />
-                </HorizontalScrollView>
+                <include layout="@layout/header_subscriptions" />
 
                 <FrameLayout
                     android:layout_width="fill_parent"
@@ -274,20 +255,7 @@
                         android:textSize="14sp"
                         android:visibility="gone" />
 
-                    <HorizontalScrollView
-                        android:id="@+id/me_history_scroll"
-                        android:layout_width="fill_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:scrollbars="none"
-                        android:visibility="gone">
-
-                        <LinearLayout
-                            android:id="@+id/me_history_strip"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal" />
-                    </HorizontalScrollView>
+                    <include layout="@layout/history_strip" />
                 </LinearLayout>
                 </ScrollView>
             </LinearLayout>
