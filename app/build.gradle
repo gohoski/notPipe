@@ -1,4 +1,5 @@
 apply plugin: 'com.android.application'
+apply plugin: 'AndResGuard'
 
 android {
     compileSdkVersion 29
@@ -18,11 +19,36 @@ android {
             shrinkResources true //reduces apk size removing unused code
             minifyEnabled true //increase performance optimizing dex files (obfuscation)
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.debug
         }
     }
     lintOptions {
         disable 'MissingTranslation'
     }
+}
+
+repositories {
+    maven { url "https://maven.aliyun.com/repository/jcenter" }
+}
+
+andResGuard {
+    mappingFile = null
+    use7zip = true
+    useSign = true
+    keepRoot = false
+    whiteList = [
+        "R.drawable.main_icon"
+    ]
+    compressFilePattern = [
+        "*.png",
+        "*.jpg",
+        "*.jpeg",
+        "*.gif",
+    ]
+    sevenzip {
+        artifact = 'com.tencent.mm:SevenZip:1.2.15'
+    }
+    digestalg = "SHA-1"
 }
 
 dependencies {}
