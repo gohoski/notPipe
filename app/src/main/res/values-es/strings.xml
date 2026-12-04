@@ -76,7 +76,6 @@
     <string name="loading">Cargando</string>
     <string name="about_">Un cliente de YouTube funcional para versiones antiguas de Android. Hecho con ♡ y pensado para durar.\n▶ github.com/gohoski/notPipe\n▶ t.me/AppDataApps\n\nBajo licencia WTFPL. Visita www.wtfpl.net para más detalles.\nLa biblioteca NNJSON utilizada en este proyecto está bajo la Licencia MIT incluida a continuación.</string>
     <string name="dead_instance">Instancia Inactiva %s, cambiando</string>
-    <string name="try_again">Reintentar</string>
     <string name="select_ins">Seleccionar instancia</string>
     <string name="desc">Descripción</string>
     <string name="loading_">(cargando)</string>
@@ -85,7 +84,6 @@
     <string name="sd_card">Para continuar, inserta una tarjeta SD</string>
     <string name="ins_upd">Instancias actualizadas con éxito</string>
     <string name="subscribers">%s suscriptores</string>
-    <string name="video_count">Número de videos encontrados: %d</string>
     <string name="full_screen">Pantalla completa</string>
     <string name="download">Descargar</string>
     <string name="channel">Canal</string>
