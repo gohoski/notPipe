@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.res.Resources;
 
 import java.io.IOException;
+import java.net.URL;
 import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Date;
@@ -274,31 +275,48 @@ public class Utils {
         }
     }
 
+    public static final long CONNECTION_WAIT_TIMEOUT = 30000L;
+
     /**
-     * Blocks the current thread until the internet is available.
-     * Safe to run in a background task.
+     * Blocks the current thread until the internet is available, with a bounded
+     * default timeout so background tasks cannot hang forever while offline.
+     * Safe to run in a background task; interrupting the thread cancels the wait.
      */
     public static void waitForConnection(Context context) throws IOException {
-        if (context == null) return;
-        boolean waited = false;
+        waitForConnection(context, CONNECTION_WAIT_TIMEOUT);
+    }
 
+    /**
+     * Blocks the current thread until the internet is available or the given
+     * timeout expires. Interrupting the thread cancels the wait immediately.
+     *
+     * @param context context used to query connectivity, may be null
+     * @param timeoutMs maximum time to wait in milliseconds
+     * @throws IOException if the wait times out or is interrupted
+     */
+    public static void waitForConnection(Context context, long timeoutMs) throws IOException {
+        if (context == null) return;
+        if (hasConnection(context)) return;
+
+        long start = System.currentTimeMillis();
         while (!hasConnection(context)) {
-            waited = true;
+            if (timeoutMs >= 0 && System.currentTimeMillis() - start >= timeoutMs) {
+                throw new IOException("Timed out waiting for network connection");
+            }
             try {
-                Thread.sleep(1000);
+                Thread.sleep(500);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new IOException("Request cancelled while waiting for network");
             }
         }
 
-        // Wait extra after network is restored
-        if (waited) {
-            try {
-                Thread.sleep(500);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
+        // Wait briefly after network is restored so the connection can settle
+        try {
+            Thread.sleep(500);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Request cancelled while waiting for network");
         }
     }
 
@@ -317,9 +335,129 @@ public class Utils {
      */
     public static boolean isYouTubeBlockingError(String message) {
         if (message == null) return false;
-        return message.contains("bot") || message.contains("protect") || message.contains("page")
-                || message.contains("Companion")
-                || message.contains("YouTube is currently trying to block");
+        message = message.toLowerCase();
+        return message.contains("not a bot")
+                || message.contains("protect")
+                || message.contains("page needs to be reloaded")
+                || message.contains("youtube is currently trying to block")
+                || message.contains("captcha")
+                || message.contains("companion")
+                || message.contains("unusual traffic");
+    }
+
+    /**
+     * Trims a URL and removes trailing slashes.
+     */
+    public static String normalizeUrl(String url) {
+        if (url == null) return "";
+        String trimmed = url.trim();
+        while (trimmed.endsWith("/")) {
+            trimmed = trimmed.substring(0, trimmed.length() - 1);
+        }
+        return trimmed;
+    }
+
+    /**
+     * Normalizes a user/remote supplied instance URL by trimming whitespace,
+     * removing trailing slashes, adding the default http:// scheme when missing,
+     * and rejecting malformed values.
+     *
+     * @param url raw instance URL
+     * @return the normalized URL, or an empty string when the value is invalid
+     */
+    public static String normalizeInstanceUrl(String url) {
+        if (url == null) return "";
+        String trimmed = normalizeUrl(url);
+        if (trimmed.length() == 0) return "";
+        String lower = trimmed.toLowerCase();
+        if (!lower.startsWith("http://") && !lower.startsWith("https://")) {
+            trimmed = "http://" + trimmed;
+        }
+        return isValidHttpUrl(trimmed) ? trimmed : "";
+    }
+
+    /**
+     * Normalizes one instance entry. Piped entries may contain a base URL and
+     * an optional proxy URL separated by a comma.
+     *
+     * @param raw raw entry
+     * @param allowPair whether a comma-separated pair is allowed
+     * @return the normalized entry, or an empty string when the value is invalid
+     */
+    public static String normalizeInstanceEntry(String raw, boolean allowPair) {
+        if (raw == null) return "";
+        String trimmed = raw.trim();
+        if (trimmed.length() == 0) return "";
+        if (!allowPair) {
+            return normalizeInstanceUrl(trimmed);
+        }
+        String[] parts = trimmed.split(",", -1);
+        if (parts.length > 2) return "";
+        StringBuilder normalized = new StringBuilder();
+        for (int i = 0; i < parts.length; i++) {
+            String part = normalizeInstanceUrl(parts[i]);
+            if (part.length() == 0) return "";
+            if (i > 0) normalized.append(",");
+            normalized.append(part);
+        }
+        return normalized.toString();
+    }
+
+    /**
+     * Validates that a string is a well-formed http(s) URL suitable for an API instance.
+     */
+    public static boolean isValidHttpUrl(String url) {
+        if (url == null) return false;
+        String trimmed = url.trim();
+        if (trimmed.length() == 0 || trimmed.length() > 2048) return false;
+        for (int i = 0; i < trimmed.length(); i++) {
+            char c = trimmed.charAt(i);
+            if (Character.isWhitespace(c) || Character.isISOControl(c)
+                    || c == '"' || c == '\'' || c == '<' || c == '>') {
+                return false;
+            }
+        }
+        String lower = trimmed.toLowerCase();
+        if (!lower.startsWith("http://") && !lower.startsWith("https://")) {
+            return false;
+        }
+        try {
+            URL parsed = new URL(trimmed);
+            String protocol = parsed.getProtocol();
+            String host = parsed.getHost();
+            return ("http".equalsIgnoreCase(protocol) || "https".equalsIgnoreCase(protocol))
+                    && host != null && host.length() > 0;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * Validates an image URL returned by an API. Rejects HTML/JSON bodies or
+     * malformed strings that would otherwise be cached and retried as icons.
+     */
+    public static boolean isValidIconUrl(String url) {
+        if (!isValidHttpUrl(url)) return false;
+        String trimmed = url.trim();
+        if (trimmed.length() > 2048) return false;
+        if (trimmed.contains("{") || trimmed.contains("}")
+                || trimmed.contains("[") || trimmed.contains("]")) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Returns a non-empty error message for display, falling back to the
+     * exception class name when the message is null or blank.
+     */
+    public static String getErrorMessage(Throwable error, String fallback) {
+        if (error == null) return fallback;
+        String message = error.getMessage();
+        if (message != null && message.trim().length() > 0) {
+            return message;
+        }
+        return fallback != null ? fallback : error.getClass().getSimpleName();
     }
 
     /**

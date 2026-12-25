@@ -2,7 +2,6 @@ package io.github.gohoski.notpipe.http;
 
 import android.util.Log;
 
-import java.io.ByteArrayOutputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -211,11 +210,27 @@ public class HttpClient {
             if (status == 404) {
                 throw new FileNotFoundException("Video quality not available (HTTP 404)");
             }
+            if (status >= 400) {
+                String errorBody = null;
+                try { errorBody = streamToString(connection.getErrorStream()); } catch (Exception ignored) {}
+                throw new HttpException(status, "HTTP " + status + " " + url, errorBody);
+            }
             String loc = connection.getHeaderField("Location");
-            if (loc == null)
+            if (loc == null || loc.trim().length() == 0)
                 throw new IOException("No video url returned");
-            else
-                return baseUrl + loc;
+            loc = loc.trim();
+            String resultUrl;
+            if (loc.regionMatches(true, 0, "http://", 0, 7) || loc.regionMatches(true, 0, "https://", 0, 8)) {
+                resultUrl = loc;
+            } else if (loc.startsWith("/")) {
+                resultUrl = baseUrl + loc;
+            } else {
+                resultUrl = baseUrl + "/" + loc;
+            }
+            if (!Utils.isValidHttpUrl(resultUrl)) {
+                throw new IOException("Invalid video URL returned by instance");
+            }
+            return resultUrl;
         } finally {
             if (connection != null) {
                 connection.disconnect();

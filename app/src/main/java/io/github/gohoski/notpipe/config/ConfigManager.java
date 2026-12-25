@@ -51,8 +51,10 @@ public class ConfigManager {
     }
 
     public static void init(Context context) {
-        if (instance == null) {
-            instance = new ConfigManager(context);
+        synchronized (ConfigManager.class) {
+            if (instance == null) {
+                instance = new ConfigManager(context);
+            }
         }
     }
 
@@ -74,6 +76,7 @@ public class ConfigManager {
      * Save the given configuration to SharedPreferences.
      */
     public void saveConfig(Config config) {
+        if (config == null) return;
         this.config = new Config(config);
         saveToPrefs();
     }
@@ -117,33 +120,33 @@ public class ConfigManager {
         config = new Config();
 
         String invidiousStr = prefs.getString(KEY_INVIDIOUS, "");
-        if (invidiousStr.length() > 0) {
+        if (invidiousStr != null && invidiousStr.length() > 0) {
             config.setInvidiousInstances(parseList(invidiousStr));
         }
 
         String yt2009Str = prefs.getString(KEY_YT2009, "");
-        if (yt2009Str.length() > 0) {
+        if (yt2009Str != null && yt2009Str.length() > 0) {
             config.setYt2009Instances(parseList(yt2009Str));
         }
 
         String pipedStr = prefs.getString(KEY_PIPED, "");
-        if (pipedStr.length() > 0) {
+        if (pipedStr != null && pipedStr.length() > 0) {
             config.setPipedInstances(parseList(pipedStr));
         }
 
         String ytApiLegacyStr = prefs.getString(KEY_YTAPILEGACY, "");
-        if (ytApiLegacyStr.length() > 0) {
+        if (ytApiLegacyStr != null && ytApiLegacyStr.length() > 0) {
             config.setYtApiLegacyInstances(parseList(ytApiLegacyStr));
         }
 
         String typetypeStr = prefs.getString(KEY_TYPETYPE, "");
-        if (typetypeStr.length() > 0) {
+        if (typetypeStr != null && typetypeStr.length() > 0) {
             config.setTypeTypeInstances(parseList(typetypeStr));
         }
 
         config.setPreferredQuality(prefs.getString(KEY_PREFERRED_QUALITY, "360"));
         config.setUpdateInstancesFromUrl(prefs.getBoolean(KEY_UPDATE_INSTANCES, false));
-        config.setInstancesUpdateUrl(prefs.getString(KEY_INSTANCES_URL, "http://144.31.189.129/notPipe.json"));
+        config.setInstancesUpdateUrl(prefs.getString(KEY_INSTANCES_URL, Config.DEFAULT_INSTANCES_UPDATE_URL));
         config.setUpdateFrequency(prefs.getInt(KEY_UPDATE_FREQUENCY, 1));
         config.setUseExternalPlayer(prefs.getBoolean(KEY_EXTERNAL_PLAYER, false));
         config.setLastUpdate(prefs.getLong(KEY_LAST_UPDATE, 0L));

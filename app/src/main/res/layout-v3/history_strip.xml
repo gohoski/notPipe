@@ -6,7 +6,7 @@
     android:layout_marginTop="4dp"
     android:scrollbars="none"
     android:visibility="gone">
-
+    <!-- layout-v3 -->
     <LinearLayout
         android:id="@+id/me_history_strip"
         android:layout_width="wrap_content"

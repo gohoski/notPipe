@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import io.github.gohoski.notpipe.R;
+import io.github.gohoski.notpipe.Utils;
 
 /**
  * Reusable component for managing API instances.
@@ -96,31 +97,9 @@ public class InstanceSection extends LinearLayout {
 
     private void addNewInstance() {
         CharSequence text = newInstanceEditText.getText();
-        String url = (text != null) ? text.toString().trim() : "";
+        String raw = (text != null) ? text.toString().trim() : "";
+        String url = Utils.normalizeInstanceEntry(raw, isPiped());
         if (url.length() == 0) {
-            Toast.makeText(context, R.string.incorrect_url, Toast.LENGTH_SHORT).show();
-            return;
-        }
-        try {
-            String[] parts = url.split(",");
-            StringBuilder normalized = new StringBuilder();
-            for (int i = 0; i < parts.length; i++) {
-                String part = parts[i].trim();
-                if (part.length() == 0) {
-                    throw new java.net.MalformedURLException("empty part");
-                }
-                if (!part.startsWith("http://") && !part.startsWith("https://")) {
-                    part = "http://" + part;
-                }
-                if (part.endsWith("/")) {
-                    part = part.substring(0, part.length() - 1);
-                }
-                new java.net.URL(part);
-                if (i > 0) normalized.append(",");
-                normalized.append(part);
-            }
-            url = normalized.toString();
-        } catch (java.net.MalformedURLException e) {
             Toast.makeText(context, R.string.incorrect_url, Toast.LENGTH_SHORT).show();
             return;
         }
@@ -135,6 +114,10 @@ public class InstanceSection extends LinearLayout {
         addInstanceRow(url);
         instances.add(url);
         newInstanceEditText.setText("");
+    }
+
+    private boolean isPiped() {
+        return "Piped".equalsIgnoreCase(apiName);
     }
 
     private void removeInstance(View rowView, String url) {
@@ -154,7 +137,8 @@ public class InstanceSection extends LinearLayout {
 
             if (editText != null) {
                 CharSequence text = editText.getText();
-                String url = (text != null) ? text.toString().trim() : "";
+                String raw = (text != null) ? text.toString().trim() : "";
+                String url = Utils.normalizeInstanceEntry(raw, isPiped());
 
                 if (url.length() > 0) {
                     // Prevent saving duplicates if the user accidentally edited two fields to be the same

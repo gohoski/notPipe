@@ -577,7 +577,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
     }
 
     @Override
-    public void onInstancesUpdated() {
+    public void onInstancesUpdated(boolean success) {
         if (isDestroyedFlag) return;
         if (videos == null) {
             if (isSearchMode && searchQuery.getText().toString().trim().length() > 0) {
@@ -1472,7 +1472,8 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
             if (loadingView != null) loadingView.setVisibility(View.GONE);
             TextView emptyView = (TextView) findViewById(R.id.empty_videos);
             if (result.error != null) {
-                Toast.makeText(MainActivity.this, getString(R.string.search_failed, result.error.getMessage()), Toast.LENGTH_LONG).show();
+                Toast.makeText(MainActivity.this, getString(R.string.search_failed,
+                        Utils.getErrorMessage(result.error, "Unknown error")), Toast.LENGTH_LONG).show();
                 if (emptyView != null) emptyView.setVisibility(View.GONE);
             } else if (result.videos != null) {
                 videos = result.videos;
@@ -1554,6 +1555,8 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
             if (emptyView != null) emptyView.setVisibility(View.GONE);
             if (result.error != null) {
                 if (noPopularView != null) noPopularView.setVisibility(View.VISIBLE);
+                Toast.makeText(MainActivity.this, getString(R.string.popular_failed,
+                        Utils.getErrorMessage(result.error, "Unknown error")), Toast.LENGTH_LONG).show();
                 result.error.printStackTrace();
             } else {
                 result.videos = filterShorts(result.videos, config.isHideShortsRecommendations());
@@ -1634,7 +1637,8 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
                 return;
             }
             if (result.error != null) {
-                Toast.makeText(MainActivity.this, getString(R.string.subscriptions_failed, result.error.getMessage()), Toast.LENGTH_LONG).show();
+                Toast.makeText(MainActivity.this, getString(R.string.subscriptions_failed,
+                        Utils.getErrorMessage(result.error, "Unknown error")), Toast.LENGTH_LONG).show();
                 updateSubscriptionsUI();
             } else if (result.videos != null) {
                 subscriptionVideos = filterShorts(result.videos, config.isHideShortsSubscriptions());
@@ -1682,7 +1686,8 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
             View subLoading = findViewById(R.id.subscriptions_loading);
             if (subLoading != null) subLoading.setVisibility(View.GONE);
             if (result.error != null) {
-                Toast.makeText(MainActivity.this, getString(R.string.channel_videos_failed, result.error.getMessage()), Toast.LENGTH_LONG).show();
+                Toast.makeText(MainActivity.this, getString(R.string.channel_videos_failed,
+                        Utils.getErrorMessage(result.error, "Unknown error")), Toast.LENGTH_LONG).show();
                 viewingChannelId = null;
                 channelFeedVideos = null;
                 updateChannelStripSelection();

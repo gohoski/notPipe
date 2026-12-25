@@ -3,6 +3,7 @@ package io.github.gohoski.notpipe.util;
 import android.content.Context;
 import android.widget.Toast;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -10,6 +11,7 @@ import cc.nnproject.json.JSON;
 import cc.nnproject.json.JSONArray;
 import cc.nnproject.json.JSONObject;
 import io.github.gohoski.notpipe.R;
+import io.github.gohoski.notpipe.Utils;
 import io.github.gohoski.notpipe.api.Manager;
 import io.github.gohoski.notpipe.config.Config;
 import io.github.gohoski.notpipe.config.ConfigManager;
@@ -42,10 +44,10 @@ public class InstancesUpdater {
     }
 
     /**
-     * Callback interface for when instances have been updated.
+     * Callback interface for when an instance update finishes.
      */
     public interface OnInstancesUpdatedListener {
-        void onInstancesUpdated();
+        void onInstancesUpdated(boolean success);
     }
 
     private class UpdateInstancesTask extends LegacyTask<Void, Void, Boolean> {
@@ -60,53 +62,41 @@ public class InstancesUpdater {
         @Override
         protected Boolean doInBackground(Void... params) {
             try {
-                JSONObject obj = JSON.getObject(HttpClient.executeToString(
-                        new HttpRequest(config.getInstancesUpdateUrl())));
-                JSONArray inv = obj.getArray("invidious"),
-                        yt2009 = obj.getArray("yt2009"),
-                        piped = obj.getArray("piped"),
-                        typetype = obj.getNullableArray("typetype");
-                List<String> instances = new ArrayList<String>();
-                for (int i = 0; i < inv.size(); i++) {
-                    instances.add(inv.getString(i));
+                String updateUrl = config.getInstancesUpdateUrl();
+                if (!Utils.isValidHttpUrl(updateUrl)) {
+                    throw new IOException("Invalid instances update URL");
                 }
-                config.setInvidiousInstances(instances);
-
-                instances = new ArrayList<String>();
-                for (int i = 0; i < yt2009.size(); i++) {
-                    instances.add(yt2009.getString(i));
+                JSONObject obj;
+                try {
+                    obj = JSON.getObject(HttpClient.executeToString(new HttpRequest(updateUrl)));
+                } catch (RuntimeException e) {
+                    throw createIOException("Malformed instances response", e);
                 }
-                config.setYt2009Instances(instances);
-
-                instances = new ArrayList<String>();
-                for (int i = 0; i < piped.size(); i++) {
-                    instances.add(piped.getString(i));
-                }
-                config.setPipedInstances(instances);
-
-                if (typetype != null) {
-                    instances = new ArrayList<String>();
-                    for (int i = 0; i < typetype.size(); i++) {
-                        instances.add(typetype.getString(i));
-                    }
-                    config.setTypeTypeInstances(instances);
+                if (obj == null) {
+                    throw new IOException("Empty instances response");
                 }
 
-                JSONArray ytApiLegacy = obj.getArray("ytapilegacy");
-                instances = new ArrayList<String>();
-                for (int i = 0; i < ytApiLegacy.size(); i++) {
-                    instances.add(ytApiLegacy.getString(i));
-                }
-                config.setYtApiLegacyInstances(instances);
+                List<String> invidious = readInstanceList(obj, "invidious", true, false);
+                List<String> yt2009 = readInstanceList(obj, "yt2009", true, false);
+                List<String> piped = readInstanceList(obj, "piped", true, true);
+                List<String> ytApiLegacy = readInstanceList(obj, "ytapilegacy", true, false);
+                List<String> typeType = readInstanceList(obj, "typetype", false, false);
 
+                config.setInvidiousInstances(invidious);
+                config.setYt2009Instances(yt2009);
+                config.setPipedInstances(piped);
+                config.setYtApiLegacyInstances(ytApiLegacy);
+                if (typeType != null) {
+                    config.setTypeTypeInstances(typeType);
+                }
                 config.setLastUpdate(System.currentTimeMillis());
                 ConfigManager.getInstance().saveConfig(config);
 
                 Manager.getInstance().reloadInstances();
-                return true;
+                return Boolean.TRUE;
             } catch (Exception e) {
                 error = e;
-                return false;
+                return Boolean.FALSE;
             }
         }
 
@@ -115,12 +105,61 @@ public class InstancesUpdater {
             if (load != null) {
                 load.dismiss();
             }
-            if (!success) {
-                Toast.makeText(context, context.getString(R.string.update_failed, error.getMessage()), Toast.LENGTH_LONG).show();
+            boolean updated = Boolean.TRUE.equals(success);
+            if (!updated) {
+                String message = Utils.getErrorMessage(error, "Unknown error");
+                Toast.makeText(context, context.getString(R.string.update_failed, message), Toast.LENGTH_LONG).show();
             }
             if (listener != null) {
-                listener.onInstancesUpdated();
+                listener.onInstancesUpdated(updated);
             }
         }
+
+        @Override
+        protected void onCancelled() {
+            if (load != null) {
+                load.dismiss();
+            }
+        }
+    }
+
+    /**
+     * Parses and validates an instance array from the remote JSON document.
+     * Invalid entries are skipped; required arrays must be present but may be
+     * empty. Returns null for missing optional arrays.
+     */
+    private List<String> readInstanceList(JSONObject obj, String key, boolean required, boolean piped) throws IOException {
+        JSONArray array;
+        try {
+            array = obj.getNullableArray(key);
+        } catch (RuntimeException e) {
+            throw createIOException("Invalid '" + key + "' list", e);
+        }
+        if (array == null) {
+            if (required) {
+                throw new IOException("Missing '" + key + "' list");
+            }
+            return null;
+        }
+        List<String> result = new ArrayList<String>();
+        for (int i = 0; i < array.size(); i++) {
+            String raw;
+            try {
+                raw = array.getString(i);
+            } catch (RuntimeException e) {
+                throw createIOException("Invalid entry in '" + key + "' list", e);
+            }
+            String entry = Utils.normalizeInstanceEntry(raw, piped);
+            if (entry.length() > 0) {
+                result.add(entry);
+            }
+        }
+        return result;
+    }
+
+    private static IOException createIOException(String message, Throwable cause) {
+        IOException error = new IOException(message);
+        error.initCause(cause);
+        return error;
     }
 }

@@ -5,7 +5,7 @@
     android:layout_height="wrap_content"
     android:layout_marginTop="4dp"
     android:visibility="gone">
-
+    <!-- layout -->
     <LinearLayout
         android:id="@+id/me_history_strip"
         android:layout_width="fill_parent"

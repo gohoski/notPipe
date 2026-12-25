@@ -321,6 +321,7 @@ public class ChannelActivity extends Activity {
 
     private class LoadChannelTask extends LegacyTask<String, Void, Channel> {
         private boolean contentUnavailable;
+        private String errorMessage;
 
         @Override
         protected Channel doInBackground(String... strings) {
@@ -335,6 +336,7 @@ public class ChannelActivity extends Activity {
                 return null;
             } catch (Exception e) {
                 e.printStackTrace();
+                errorMessage = Utils.getErrorMessage(e, "Unknown error");
                 return null;
             }
         }
@@ -346,6 +348,8 @@ public class ChannelActivity extends Activity {
                 findViewById(R.id.loading).setVisibility(View.GONE);
                 if (contentUnavailable) {
                     Toast.makeText(context, R.string.content_unavailable, Toast.LENGTH_SHORT).show();
+                } else if (errorMessage != null) {
+                    Toast.makeText(context, getString(R.string.channel_failed, errorMessage), Toast.LENGTH_LONG).show();
                 }
                 return;
             }

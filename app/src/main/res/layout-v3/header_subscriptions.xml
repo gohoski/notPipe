@@ -8,7 +8,7 @@
     android:scrollbars="none"
     android:background="@drawable/bg_channels_header"
     android:visibility="gone">
-
+    <!-- layout-v3 -->
     <LinearLayout
         android:id="@+id/channels_strip"
         android:layout_width="wrap_content"

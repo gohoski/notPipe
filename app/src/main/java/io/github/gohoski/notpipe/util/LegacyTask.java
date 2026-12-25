@@ -119,6 +119,19 @@ public abstract class LegacyTask<Params, Progress, Result> {
     protected void onCancelled() {
     }
 
+    /**
+     * Called on the main thread when {@link #doInBackground} throws an unchecked
+     * exception. The default implementation logs the failure so a bug in one
+     * background task cannot crash the whole application.
+     *
+     * @param error the exception thrown by {@link #doInBackground}
+     */
+    protected void onError(Throwable error) {
+        if (error != null) {
+            error.printStackTrace();
+        }
+    }
+
     protected final void publishProgress(final Progress... values) {
         if (cancelled) return;
         MAIN_HANDLER.post(new Runnable() {
@@ -140,7 +153,7 @@ public abstract class LegacyTask<Params, Progress, Result> {
                     if (cancelled) {
                         onCancelled();
                     } else if (error != null) {
-                        throw new RuntimeException("LegacyTask failed in doInBackground", error);
+                        onError(error);
                     } else {
                         onPostExecute(result);
                     }

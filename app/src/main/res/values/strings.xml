@@ -183,4 +183,7 @@
     <string name="instance_connect_failed">Failed to connect to this instance.</string>
     <string name="fetch_video_url_failed">Failed to fetch video URL</string>
     <string name="download_failed_retries">Download failed after multiple attempts.</string>
+    <string name="invalid_short_length">Short length must be between 1 and 3600 seconds</string>
+    <string name="popular_failed">Popular failed: %s</string>
+    <string name="channel_failed">Channel failed: %s</string>
 </resources>

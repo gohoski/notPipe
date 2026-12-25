@@ -1012,11 +1012,12 @@ public class VideoActivity extends Activity {
                         resetVideo();
                         boolean isOffline = !Utils.hasConnection(context);
 
-                        // If it's a local file error, we do not declare the server instance dead
+                        // If it's a local file error, do not penalize the server instance
                         if (!isLocalFile) {
                             Object instanceToRemove = isUsingMetadataUrl ? api : videoStream;
                             if (instanceToRemove != null && !isOffline) {
-                                Manager.getInstance().removeDeadInstance(instanceToRemove);
+                                Manager.getInstance().reportInstanceFailure(
+                                        instanceToRemove, new IOException("Playback failed"));
                             }
                         }
                         isUsingMetadataUrl = false;
@@ -1861,7 +1862,8 @@ public class VideoActivity extends Activity {
                 final boolean isOffline = !Utils.hasConnection(context);
                 Object instanceToRemove = isUsingMetadataUrl ? api : videoStream;
                 if (instanceToRemove != null && !isOffline)
-                    Manager.getInstance().removeDeadInstance(instanceToRemove);
+                    Manager.getInstance().reportInstanceFailure(
+                            instanceToRemove, new IOException("Playback timed out"));
                 isUsingMetadataUrl = false;
                 resetVideo();
 
@@ -2509,10 +2511,11 @@ public class VideoActivity extends Activity {
                         streamUrl = pinnedInstance.getVideoUrl(targetVideoId, quality, timeout);
                     } catch (ContentUnavailableException e) {
                         e.printStackTrace();
-                        errorMessage = e.getMessage();
+                        errorMessage = Utils.getErrorMessage(e, context.getString(R.string.content_unavailable));
                         return null;
                     } catch (Exception e) {
                         e.printStackTrace();
+                        Manager.getInstance().reportInstanceFailure(pinnedInstance, e);
                         errorMessage = context.getString(R.string.download_instance_failed, pinnedInstance.getHost());
                         return null;
                     }
@@ -2524,7 +2527,9 @@ public class VideoActivity extends Activity {
                         if (stream != null) {
                             try {
                                 streamUrl = stream.getVideoUrl(targetVideoId, "360", timeout);
-                            } catch (Exception ignored) {}
+                            } catch (Exception e) {
+                                Manager.getInstance().reportInstanceFailure(stream, e);
+                            }
                         }
                         if (streamUrl == null) {
                             streamUrl = Manager.getInstance().getVideoUrl(targetVideoId, "360", timeout, null);
@@ -2597,11 +2602,12 @@ public class VideoActivity extends Activity {
 
             } catch (Exception e) {
                 e.printStackTrace();
-                errorMessage = e.getMessage();
-                if (e instanceof IOException && errorMessage != null &&
-                        (errorMessage.toLowerCase().contains("no space left") || errorMessage.contains("ENOSPC"))) {
+                String rawMessage = e.getMessage();
+                if (e instanceof IOException && rawMessage != null &&
+                        (rawMessage.toLowerCase().contains("no space left") || rawMessage.contains("ENOSPC"))) {
                     isNoSpaceError = true;
                 }
+                errorMessage = Utils.getErrorMessage(e, context.getString(R.string.download_failed));
                 return null;
             }
         }
@@ -2824,6 +2830,7 @@ public class VideoActivity extends Activity {
     private class ResolveStreamTask extends LegacyTask<String, String, String> {
         private VideoStream targetInstance;
         private VideoStream[] successInstance = new VideoStream[1];
+        private Throwable lastError;
         private String errorMessage;
         private boolean isFileNotFound;
         private String requestedQuality;
@@ -2866,6 +2873,7 @@ public class VideoActivity extends Activity {
             try {
                 Utils.waitForConnection(context);
             } catch (IOException e) {
+                errorMessage = Utils.getErrorMessage(e, getString(R.string.fetch_video_url_failed));
                 return null;
             }
             try {
@@ -2896,8 +2904,9 @@ public class VideoActivity extends Activity {
                         }
                         // Exclude this instance from conversion list on any failure
                         if (config.isConvertVideos() && targetInstance instanceof Conversion) {
-                            Manager.getInstance().getConversion().remove((Conversion) targetInstance);
+                            Manager.getInstance().removeConversionInstance(targetInstance);
                         }
+                        Manager.getInstance().reportInstanceFailure(targetInstance, e);
                         targetInstance = null;
                     }
                 }
@@ -2907,10 +2916,12 @@ public class VideoActivity extends Activity {
                 return Manager.getInstance().getVideoUrl(id, quality, timeout, successInstance, attemptListener);
             } catch (java.io.FileNotFoundException e) {
                 isFileNotFound = true;
-                errorMessage = e.getMessage();
+                lastError = e;
+                errorMessage = Utils.getErrorMessage(e, getString(R.string.content_unavailable));
                 return null;
             } catch (Exception e) {
-                errorMessage = e.getMessage();
+                lastError = e;
+                errorMessage = Utils.getErrorMessage(e, getString(R.string.fetch_video_url_failed));
                 return null;
             }
         }
@@ -2954,10 +2965,8 @@ public class VideoActivity extends Activity {
                 if ("360".equals(requestedQuality)) {
                     resetVideo();
                     restoreVideoUI();
-                    if (targetInstance != null) {
-                        Manager.getInstance().removeDeadInstance(targetInstance);
-                    }
-                    Toast.makeText(context, R.string.all_instances_failed, Toast.LENGTH_SHORT).show();
+                    // A 404 means the video is unavailable, not that the instance is dead
+                    Toast.makeText(context, R.string.content_unavailable, Toast.LENGTH_SHORT).show();
                 } else {
                     Toast.makeText(context, R.string.no_quality, Toast.LENGTH_SHORT).show();
                     /*resolvedQuality = "360";*/ videoBufferTimeout = 60000;
@@ -2976,10 +2985,11 @@ public class VideoActivity extends Activity {
                 restoreVideoUI();
                 updatePlaybackViaText(videoStream != null ? videoStream.getHost() : api.getHost());
 
-                if (errorMessage != null) {
+                if (errorMessage != null && errorMessage.length() > 0) {
                     Toast.makeText(context, errorMessage, Toast.LENGTH_SHORT).show();
                 } else if (targetInstance != null) {
-                    Manager.getInstance().removeDeadInstance(targetInstance);
+                    Manager.getInstance().reportInstanceFailure(
+                            targetInstance, lastError != null ? lastError : new IOException("Instance failed"));
                     Toast.makeText(context, R.string.instance_connect_failed, Toast.LENGTH_SHORT).show();
                 } else {
                     Toast.makeText(context, R.string.fetch_video_url_failed, Toast.LENGTH_SHORT).show();
@@ -3201,7 +3211,8 @@ public class VideoActivity extends Activity {
                 boolean isOffline = !Utils.hasConnection(context);
                 Object instanceToRemove = isUsingMetadataUrl ? api : videoStream;
                 if (instanceToRemove != null && !isOffline) {
-                    Manager.getInstance().removeDeadInstance(instanceToRemove);
+                    Manager.getInstance().reportInstanceFailure(
+                            instanceToRemove, new IOException("Download failed"));
                 }
                 isUsingMetadataUrl = false;
                 resetVideo();

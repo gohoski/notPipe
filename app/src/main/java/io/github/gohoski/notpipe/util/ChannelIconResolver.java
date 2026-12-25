@@ -4,10 +4,14 @@ import android.os.Handler;
 import android.os.Looper;
 import android.widget.ImageView;
 
+import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Hashtable;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import io.github.gohoski.notpipe.Utils;
 import io.github.gohoski.notpipe.api.Manager;
 import io.github.gohoski.notpipe.api.Metadata;
 
@@ -22,8 +26,12 @@ public class ChannelIconResolver {
 
     private static final int MAX_ATTEMPTS = 2;
 
+    private static final Object cacheLock = new Object();
     private static final Hashtable<String, String> resolvedChannelIcons = new Hashtable<String, String>();
     private static final Hashtable<String, Boolean> fetchingChannelIcons = new Hashtable<String, Boolean>();
+    private static final Hashtable<String, Boolean> failedIconUrls = new Hashtable<String, Boolean>();
+    private static final Hashtable<String, List<OnIconResolvedListener>> pendingListeners =
+            new Hashtable<String, List<OnIconResolvedListener>>();
     private static final ExecutorService channelIconExecutor = Executors.newFixedThreadPool(4);
 
     public interface OnIconResolvedListener {
@@ -42,17 +50,29 @@ public class ChannelIconResolver {
      */
     public static String getResolved(String channelId) {
         if (channelId == null) return null;
-        return resolvedChannelIcons.get(channelId);
+        synchronized (cacheLock) {
+            String resolved = resolvedChannelIcons.get(channelId);
+            if (resolved == null || FAILED.equals(resolved)) {
+                return resolved;
+            }
+            if (!Utils.isValidIconUrl(resolved)) {
+                resolvedChannelIcons.remove(channelId);
+                return null;
+            }
+            return resolved;
+        }
     }
 
     /**
      * Pre-populates the cache with a known icon URL so that future
      * {@link #getResolved} calls can return it without a network fetch.
+     * Invalid URLs are ignored.
      */
     public static void setResolved(String channelId, String url) {
-        if (channelId == null || url == null) return;
-        if (url.length() == 0) return;
-        resolvedChannelIcons.put(channelId, url);
+        if (channelId == null || !Utils.isValidIconUrl(url)) return;
+        synchronized (cacheLock) {
+            resolvedChannelIcons.put(channelId, url);
+        }
     }
 
     /**
@@ -67,7 +87,7 @@ public class ChannelIconResolver {
      * @param resolveListener optional listener notified when a fallback fetch completes
      */
     public static void loadInto(final ImageView view, final String channelId, final String thumbnailUrl, final OnIconResolvedListener resolveListener) {
-        final boolean hasDirectUrl = thumbnailUrl != null && thumbnailUrl.length() > 0;
+        final boolean hasDirectUrl = Utils.isValidIconUrl(thumbnailUrl);
         final String cachedResolved = (channelId != null && channelId.length() > 0) ? getResolved(channelId) : null;
 
         if (hasDirectUrl) {
@@ -75,13 +95,20 @@ public class ChannelIconResolver {
                 @Override
                 public void onFail() {
                     if (channelId == null || channelId.length() == 0) return;
+                    boolean alreadyFailed;
+                    synchronized (cacheLock) {
+                        failedIconUrls.put(thumbnailUrl, Boolean.TRUE);
+                        alreadyFailed = FAILED.equals(resolvedChannelIcons.get(channelId));
+                        if (alreadyFailed) return;
+                    }
                     String currentResolved = getResolved(channelId);
-                    if (FAILED.equals(currentResolved)) return;
-                    if (currentResolved != null && !currentResolved.equals(thumbnailUrl)) {
+                    if (currentResolved != null && !FAILED.equals(currentResolved) && !currentResolved.equals(thumbnailUrl)) {
                         loadCachedResolved(view, channelId, currentResolved, resolveListener);
                     } else {
                         if (thumbnailUrl.equals(currentResolved)) {
-                            resolvedChannelIcons.remove(channelId);
+                            synchronized (cacheLock) {
+                                resolvedChannelIcons.remove(channelId);
+                            }
                         }
                         requestFallback(channelId, resolveListener);
                     }
@@ -89,20 +116,43 @@ public class ChannelIconResolver {
             });
         } else if (cachedResolved != null) {
             if (FAILED.equals(cachedResolved)) return;
-            loadCachedResolved(view, channelId, cachedResolved, resolveListener);
+            if (Utils.isValidIconUrl(cachedResolved)) {
+                loadCachedResolved(view, channelId, cachedResolved, resolveListener);
+            } else {
+                synchronized (cacheLock) {
+                    resolvedChannelIcons.remove(channelId);
+                }
+                requestFallback(channelId, resolveListener);
+            }
         } else {
             requestFallback(channelId, resolveListener);
         }
     }
 
     private static void loadCachedResolved(final ImageView view, final String channelId, final String resolvedUrl, final OnIconResolvedListener resolveListener) {
+        if (!Utils.isValidIconUrl(resolvedUrl)) {
+            if (channelId != null) {
+                synchronized (cacheLock) {
+                    if (resolvedUrl.equals(resolvedChannelIcons.get(channelId))) {
+                        resolvedChannelIcons.remove(channelId);
+                    }
+                }
+                requestFallback(channelId, resolveListener);
+            }
+            return;
+        }
         ImageLoader.loadAvatar(resolvedUrl, view, new ImageLoader.ImageLoaderCallback() {
             @Override
             public void onFail() {
-                if (channelId != null && resolvedUrl.equals(getResolved(channelId))) {
-                    resolvedChannelIcons.remove(channelId);
+                if (channelId == null) return;
+                synchronized (cacheLock) {
+                    failedIconUrls.put(resolvedUrl, Boolean.TRUE);
+                    if (resolvedUrl.equals(resolvedChannelIcons.get(channelId))) {
+                        // The fetched URL is unusable. Stop instead of looping through
+                        // another fallback cycle that may return the same broken URL.
+                        resolvedChannelIcons.put(channelId, FAILED);
+                    }
                 }
-                requestFallback(channelId, resolveListener);
             }
         });
     }
@@ -112,55 +162,99 @@ public class ChannelIconResolver {
      * Up to {@value #MAX_ATTEMPTS} attempts are made, each on a different API instance
      * when one is available, so that a single slow or dead instance does not leave
      * the icon unresolved.
-     * If the icon is already resolved or being fetched, this is a no-op
-     * and the listener is not invoked.
+     * If the icon is already resolved, this is a no-op and the listener is not invoked.
+     * If a fetch is already in progress, the listener is attached to it and notified
+     * together with the other waiters when the fetch completes.
      * The listener is invoked on the main thread when the fetch completes.
      *
      * @param channelId the channel ID to resolve
      * @param listener  optional listener to be notified when the fetch completes
      */
     public static void requestFallback(final String channelId, final OnIconResolvedListener listener) {
-        if (channelId == null || channelId.length() == 0
-                || fetchingChannelIcons.containsKey(channelId)
-                || resolvedChannelIcons.containsKey(channelId)) {
+        if (channelId == null || channelId.length() == 0) {
             return;
         }
-        fetchingChannelIcons.put(channelId, true);
+        synchronized (cacheLock) {
+            if (resolvedChannelIcons.containsKey(channelId)) {
+                return;
+            }
+            List<OnIconResolvedListener> listeners = pendingListeners.get(channelId);
+            if (fetchingChannelIcons.containsKey(channelId)) {
+                if (listener != null) {
+                    if (listeners == null) {
+                        listeners = new ArrayList<OnIconResolvedListener>();
+                        pendingListeners.put(channelId, listeners);
+                    }
+                    listeners.add(listener);
+                }
+                return;
+            }
+            fetchingChannelIcons.put(channelId, Boolean.TRUE);
+            if (listener != null) {
+                listeners = new ArrayList<OnIconResolvedListener>();
+                listeners.add(listener);
+                pendingListeners.put(channelId, listeners);
+            }
+        }
         channelIconExecutor.execute(new Runnable() {
             @Override
             public void run() {
                 String fetchedUrl = null;
                 Metadata lastApi = null;
                 for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+                    Metadata fallbackApi = null;
                     try {
-                        Metadata fallbackApi = Manager.getInstance().getRandomMetadata(lastApi);
-                        if (fallbackApi != null) {
-                            lastApi = fallbackApi;
-                            fetchedUrl = fallbackApi.getChannelIcon(channelId);
+                        fallbackApi = Manager.getInstance().getRandomMetadata(lastApi);
+                        if (fallbackApi == null || fallbackApi == lastApi) {
+                            break;
                         }
+                        lastApi = fallbackApi;
+                        String candidate = fallbackApi.getChannelIcon(channelId);
+                        if (candidate != null && Utils.isValidIconUrl(candidate) && !isFailedIconUrl(candidate)) {
+                            fetchedUrl = candidate;
+                            break;
+                        }
+                        Manager.getInstance().reportInstanceFailure(fallbackApi,
+                                new IOException("Invalid channel icon URL"));
                     } catch (Exception e) {
                         e.printStackTrace();
-                    }
-                    if (fetchedUrl != null && fetchedUrl.length() > 0) {
-                        break;
+                        if (lastApi != null) {
+                            Manager.getInstance().reportInstanceFailure(lastApi, e);
+                        }
                     }
                 }
                 final String resultUrl = fetchedUrl;
                 new Handler(Looper.getMainLooper()).post(new Runnable() {
                     @Override
                     public void run() {
-                        fetchingChannelIcons.remove(channelId);
-                        if (resultUrl != null && resultUrl.length() > 0) {
-                            resolvedChannelIcons.put(channelId, resultUrl);
-                        } else {
-                            resolvedChannelIcons.put(channelId, FAILED);
+                        List<OnIconResolvedListener> listeners;
+                        synchronized (cacheLock) {
+                            fetchingChannelIcons.remove(channelId);
+                            if (resultUrl != null && Utils.isValidIconUrl(resultUrl)) {
+                                resolvedChannelIcons.put(channelId, resultUrl);
+                            } else {
+                                resolvedChannelIcons.put(channelId, FAILED);
+                            }
+                            listeners = pendingListeners.remove(channelId);
                         }
-                        if (listener != null) {
-                            listener.onIconResolved(channelId, resultUrl);
+                        if (listeners != null) {
+                            for (int i = 0; i < listeners.size(); i++) {
+                                OnIconResolvedListener l = listeners.get(i);
+                                if (l != null) {
+                                    l.onIconResolved(channelId,
+                                            resultUrl != null && Utils.isValidIconUrl(resultUrl) ? resultUrl : null);
+                                }
+                            }
                         }
                     }
                 });
             }
         });
+    }
+
+    private static boolean isFailedIconUrl(String url) {
+        synchronized (cacheLock) {
+            return failedIconUrls.containsKey(url);
+        }
     }
 }

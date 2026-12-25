@@ -97,12 +97,16 @@ public class Yt2009 implements VideoStream, Conversion, ChannelApi, Auth {
 
             if (rawMetadata != null) {
                 int delimiterIndex = rawMetadata.indexOf(" - ");
-                if (delimiterIndex != -1) {
-                    views = Long.parseLong(rawMetadata.substring(0, delimiterIndex).replaceAll("[^0-9]", ""));
-                    date = Utils.parseRelativeDate(rawMetadata.substring(delimiterIndex + 3));
-                } else {
-                    views = Long.parseLong(rawMetadata.replaceAll("[^0-9]", ""));
-                }
+                try {
+                    if (delimiterIndex != -1) {
+                        String count = rawMetadata.substring(0, delimiterIndex).replaceAll("[^0-9]", "");
+                        if (count.length() > 0) views = Long.parseLong(count);
+                        date = Utils.parseRelativeDate(rawMetadata.substring(delimiterIndex + 3));
+                    } else {
+                        String count = rawMetadata.replaceAll("[^0-9]", "");
+                        if (count.length() > 0) views = Long.parseLong(count);
+                    }
+                } catch (NumberFormatException ignored) {}
             }
 
             videos.add(new VideoInfo(videoId, title.trim(), baseUrl + "/thumb_proxy?v=" + videoId, null, null, null, null, views, date));
@@ -357,7 +361,7 @@ public class Yt2009 implements VideoStream, Conversion, ChannelApi, Auth {
         Matcher rowMatcher = rowPattern.matcher(html);
         while (rowMatcher.find()) {
             String inner = rowMatcher.group(1);
-            if (inner.indexOf("selected-label") == -1)
+            if (!inner.contains("selected-label"))
                 continue;
             String title = null;
             Matcher nameMatcher = Pattern.compile("<span[^>]*id=\"account-name\"[^>]*>([^<]+)</span>").matcher(inner);
@@ -367,8 +371,14 @@ public class Yt2009 implements VideoStream, Conversion, ChannelApi, Auth {
             Matcher imgMatcher = Pattern.compile("<img[^>]*src=\"([^\"]+)\"").matcher(inner);
             if (imgMatcher.find()) {
                 thumbnail = imgMatcher.group(1).trim();
-                if (thumbnail.startsWith("/"))
+                if (thumbnail.startsWith("//")) {
+                    thumbnail = "http:" + thumbnail;
+                } else if (thumbnail.startsWith("/")) {
                     thumbnail = baseUrl + thumbnail;
+                }
+                if (!Utils.isValidIconUrl(thumbnail)) {
+                    thumbnail = null;
+                }
             }
             if (thumbnail == null || thumbnail.length() == 0)
                 thumbnail = getChannelIcon(title);

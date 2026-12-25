@@ -27,6 +27,8 @@ import io.github.gohoski.notpipe.util.LegacyTask;
  * API instances are added programmatically, general settings are in the layout.
  */
 public class SettingsActivity extends Activity implements InstancesUpdater.OnInstancesUpdatedListener {
+    private static final int MAX_SHORT_LENGTH_SECONDS = 3600;
+
     private LinearLayout apiInstancesContainer;
     private Button showInstancesButton;
     private CheckBox updateInstancesChk, streamPlaybackChk, convertVideosChk, asyncUriChk;
@@ -180,7 +182,7 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
         findViewById(R.id.ok).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                saveSettings();
+                if (!saveSettings()) return;
                 startActivity(new Intent(context, MainActivity.class));
                 finish();
             }
@@ -188,7 +190,7 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
         findViewById(R.id.update_btn).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                saveSettings();
+                if (!saveSettings()) return;
                 new InstancesUpdater(context, SettingsActivity.this).updateInstances();
             }
         });
@@ -254,13 +256,49 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
         autoClearCacheDesc.setVisibility(visibility);
     }
 
-    private void saveSettings() {
-        config.setUpdateInstancesFromUrl(updateInstancesChk.isChecked());
-        config.setInstancesUpdateUrl(instancesUrlEdit.getText().toString().trim());
+    private boolean saveSettings() {
+        boolean updateFromUrl = updateInstancesChk.isChecked();
+        CharSequence urlText = instancesUrlEdit.getText();
+        String rawUrl = urlText != null ? urlText.toString().trim() : "";
+        String updateUrl = null;
+        if (rawUrl.length() > 0) {
+            String lower = rawUrl.toLowerCase();
+            if (!lower.startsWith("http://") && !lower.startsWith("https://")) {
+                rawUrl = "http://" + rawUrl;
+            }
+            if (!Utils.isValidHttpUrl(rawUrl)) {
+                Toast.makeText(context, R.string.incorrect_url, Toast.LENGTH_SHORT).show();
+                return false;
+            }
+            updateUrl = rawUrl;
+        } else if (updateFromUrl) {
+            Toast.makeText(context, R.string.incorrect_url, Toast.LENGTH_SHORT).show();
+            return false;
+        }
+
+        int shortLength;
+        try {
+            shortLength = Integer.parseInt(shortLengthEdit.getText().toString().trim());
+        } catch (Exception e) {
+            Toast.makeText(context, R.string.invalid_short_length, Toast.LENGTH_SHORT).show();
+            return false;
+        }
+        if (shortLength < 1 || shortLength > MAX_SHORT_LENGTH_SECONDS) {
+            Toast.makeText(context, R.string.invalid_short_length, Toast.LENGTH_SHORT).show();
+            return false;
+        }
+
+        config.setUpdateInstancesFromUrl(updateFromUrl);
+        if (updateUrl != null) {
+            config.setInstancesUpdateUrl(updateUrl);
+        }
         config.setUpdateFrequency(updateFreqSpinner.getSelectedItemPosition());
         config.setUseExternalPlayer(playerSpinner.getSelectedItemPosition() == 1);
         config.setStreamPlayback(streamPlaybackChk.isChecked());
-        config.setPreferredQuality(((String) qualitySpinner.getSelectedItem()).replace("p", ""));
+        String quality = (String) qualitySpinner.getSelectedItem();
+        if (quality != null) {
+            config.setPreferredQuality(quality.replace("p", ""));
+        }
         config.setConvertVideos(convertVideosChk.isChecked());
         config.setConvertCodec(codecSpinner.getSelectedItemPosition());
         config.setAsyncSetVideoUri(asyncUriChk.isChecked());
@@ -268,10 +306,6 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
         config.setHideShortsRecommendations(hideShortsRecChk.isChecked());
         config.setHideShortsSubscriptions(hideShortsSubsChk.isChecked());
         config.setAutoClearCache(autoClearCacheChk.isChecked());
-        int shortLength = 90;
-        try {
-            shortLength = Integer.parseInt(shortLengthEdit.getText().toString().trim());
-        } catch (Exception ignored) {}
         config.setShortLengthSeconds(shortLength);
 
         config.setInvidiousInstances(invidiousSection.getInstances());
@@ -282,6 +316,7 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
 
         configManager.saveConfig(config);
         Manager.getInstance().reloadInstances();
+        return true;
     }
 
     private void setSpinnerSelection(Spinner spinner, String value) {
@@ -294,7 +329,8 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
     }
 
     @Override
-    public void onInstancesUpdated() {
+    public void onInstancesUpdated(boolean success) {
+        if (!success) return;
         config = configManager.getConfig();
         invidiousSection.setInstances(config.getInvidiousInstances());
         yt2009Section.setInstances(config.getYt2009Instances());

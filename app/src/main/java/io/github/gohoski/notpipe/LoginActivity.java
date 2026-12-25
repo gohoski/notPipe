@@ -257,8 +257,7 @@ public class LoginActivity extends Activity {
             if (isDestroyedFlag) return;
             setLoading(false);
             if (result.error != null) {
-                String msg = result.error.getMessage();
-                if (msg == null || msg.length() == 0) msg = result.error.toString();
+                String msg = Utils.getErrorMessage(result.error, "Unknown error");
                 Toast.makeText(LoginActivity.this, getString(R.string.auth_failed, msg), Toast.LENGTH_LONG).show();
                 result.error.printStackTrace();
             } else if (result.prompt != null) {
@@ -300,8 +299,7 @@ public class LoginActivity extends Activity {
             if (isDestroyedFlag) return;
             setLoading(false);
             if (result.error != null) {
-                String msg = result.error.getMessage();
-                if (msg == null || msg.length() == 0) msg = result.error.toString();
+                String msg = Utils.getErrorMessage(result.error, "Unknown error");
                 Toast.makeText(LoginActivity.this, getString(R.string.auth_check_failed, msg), Toast.LENGTH_LONG).show();
                 result.error.printStackTrace();
             } else if (result.success && result.account != null) {

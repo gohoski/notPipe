@@ -10,6 +10,7 @@ import java.util.List;
  */
 public class Config {
     public static final String DEFAULT_DOWNLOAD_FOLDER = "/sdcard/Download";
+    public static final String DEFAULT_INSTANCES_UPDATE_URL = "http://144.31.189.129/notPipe.json";
     private List<String> invidiousInstances;
     private List<String> yt2009Instances;
     private List<String> pipedInstances;
@@ -258,7 +259,7 @@ public class Config {
         ytApiLegacyInstances.add("http://45.132.96.44:2823");
 
         updateInstancesFromUrl = true;
-        instancesUpdateUrl = "http://144.31.189.129/notPipe.json";
+        instancesUpdateUrl = DEFAULT_INSTANCES_UPDATE_URL;
         updateFrequency = 1;
         streamPlayback = true;
         fullscreenRotateLandscape = true;
