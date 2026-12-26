@@ -54,6 +54,7 @@ import io.github.gohoski.notpipe.util.ImageLoader;
 import io.github.gohoski.notpipe.util.InstancesUpdater;
 import io.github.gohoski.notpipe.util.LegacyTask;
 import io.github.gohoski.notpipe.util.SearchKeyboard;
+import io.github.gohoski.notpipe.video.VideoStorage;
 
 public class MainActivity extends Activity implements InstancesUpdater.OnInstancesUpdatedListener {
     private static final String STATE_SEARCH_QUERY = "search_query";

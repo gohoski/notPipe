@@ -1,4 +1,4 @@
-package io.github.gohoski.notpipe;
+package io.github.gohoski.notpipe.video;
 
 import android.content.Context;
 import android.net.Uri;
@@ -14,7 +14,7 @@ import java.io.File;
  * videos are stored in the app's internal cache, so devices without an SD
  * card (or with a large internal storage) can use non-streaming playback.
  */
-final class VideoStorage {
+public final class VideoStorage {
     private static final String EXTERNAL_DIR = "notPipe/videos";
     private static final String INTERNAL_DIR = "videos";
 
@@ -22,7 +22,7 @@ final class VideoStorage {
      * Minimum free space required before a video is downloaded. Kept low
      * enough for devices with modest internal storage.
      */
-    static final long MIN_FREE_BYTES = 64L * 1024L * 1024L;
+    public static final long MIN_FREE_BYTES = 64L * 1024L * 1024L;
 
     private VideoStorage() {
     }

@@ -21,6 +21,7 @@ import io.github.gohoski.notpipe.config.ConfigManager;
 import io.github.gohoski.notpipe.ui.InstanceSection;
 import io.github.gohoski.notpipe.util.InstancesUpdater;
 import io.github.gohoski.notpipe.util.LegacyTask;
+import io.github.gohoski.notpipe.video.VideoStorage;
 
 /**
  * Settings activity for managing API instances and app settings.

@@ -1,4 +1,4 @@
-package io.github.gohoski.notpipe;
+package io.github.gohoski.notpipe.video;
 
 import io.github.gohoski.notpipe.api.Metadata;
 import io.github.gohoski.notpipe.api.VideoStream;
@@ -8,7 +8,7 @@ import io.github.gohoski.notpipe.data.Video;
  * Created by Gleb on 08.06.2026.
  */
 
-class VideoCache {
+public class VideoCache {
     private static String cachedVideoId;
     private static Video cachedVideo;
     private static Metadata cachedMetadataInstance;

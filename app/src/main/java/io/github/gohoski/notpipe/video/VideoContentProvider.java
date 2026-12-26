@@ -1,4 +1,4 @@
-package io.github.gohoski.notpipe;
+package io.github.gohoski.notpipe.video;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;

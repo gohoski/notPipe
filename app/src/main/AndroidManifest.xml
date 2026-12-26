@@ -14,7 +14,7 @@
         android:roundIcon="@drawable/main_icon"
         android:theme="@style/AppTheme">
         <provider
-            android:name=".VideoContentProvider"
+            android:name=".video.VideoContentProvider"
             android:authorities="io.github.gohoski.notpipe.videos"
             android:exported="false"
             android:grantUriPermissions="true" />

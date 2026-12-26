@@ -297,7 +297,7 @@ public class TypeType implements Metadata, VideoStream, ChannelApi {
             String videoId = extractId(j.getString("id"));
             videos.add(new VideoInfo(
                     videoId, j.getString("title"),
-                    proxyUrl(j.getString("thumbnailUrl")),
+                    getThumbnail(videoId),
                     null, null, null,
                     Utils.formatDuration(j.getInt("duration")),
                     j.getLong("viewCount"),
