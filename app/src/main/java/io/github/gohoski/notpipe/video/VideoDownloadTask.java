@@ -72,7 +72,7 @@ public class VideoDownloadTask extends LegacyTask<String, Integer, File> {
         String targetVideoId = params[0];
         String streamUrl = null;
         Video video = session.getVideo();
-        int timeout = VideoPlayerController.getTimeoutForQuality(video, quality);
+        int timeout = VideoPlayerController.getTimeoutForQuality(video, quality, session.getConfig());
 
         try {
             Utils.waitForConnection(context);

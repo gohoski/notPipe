@@ -33,6 +33,7 @@ public class Config {
     private int shortLengthSeconds;
     private boolean autoClearCache;
     private long lastCacheClear;
+    private boolean allowLongHqVideos;
 
     Config() {
         invidiousInstances = new ArrayList<String>();
@@ -73,6 +74,7 @@ public class Config {
         shortLengthSeconds = other.shortLengthSeconds;
         autoClearCache = other.autoClearCache;
         lastCacheClear = other.lastCacheClear;
+        allowLongHqVideos = other.allowLongHqVideos;
     }
 
     public List<String> getInvidiousInstances() {
@@ -249,6 +251,14 @@ public class Config {
 
     public void setLastCacheClear(long lastClear) {
         this.lastCacheClear = lastClear;
+    }
+
+    public boolean isAllowLongHqVideos() {
+        return allowLongHqVideos;
+    }
+
+    public void setAllowLongHqVideos(boolean allow) {
+        this.allowLongHqVideos = allow;
     }
 
     /**

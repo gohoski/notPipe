@@ -56,6 +56,7 @@ public class VideoPlayerController {
     private static final int MAX_STREAM_RETRIES = 3;
     private static final int POSITION_TRACK_INTERVAL = 5000;
     private static final long EXTERNAL_PLAYER_RESTORE_DELAY = 3000;
+    private static final int LONG_HQ_TIMEOUT = 900000;
 
     private final Activity activity;
     private final VideoView videoView;
@@ -278,15 +279,19 @@ public class VideoPlayerController {
     }
 
     /**
-     * Dynamically determines the video quality to request and sets the corresponding timeout.
+     * Dynamically determines the timeout to use for requesting the given quality.
+     * High-quality streams for videos longer than an hour get a significantly
+     * extended timeout when the user has explicitly allowed them.
      */
-    public static int getTimeoutForQuality(Video video, String quality) {
+    public static int getTimeoutForQuality(Video video, String quality, Config config) {
         if (video == null || "360".equals(quality)) {
             return 60000;
+        } else if (video.length > 3600 && config != null && config.isAllowLongHqVideos()) {
+            return LONG_HQ_TIMEOUT;
         } else {
             if (video.length < 1800) { // Shorter than 30 minutes
                 return 180000;
-            } else { // 30 minutes to 60 minutes
+            } else { // Up to 60 minutes
                 return 360000;
             }
         }
@@ -304,13 +309,13 @@ public class VideoPlayerController {
         }
 
         if (!"360".equals(quality)) {
-            if (video.length > 3600) {
+            if (video.length > 3600 && !config.isAllowLongHqVideos()) {
                 quality = "360";
                 Toast.makeText(activity, R.string.long_360, Toast.LENGTH_LONG).show();
             }
         }
 
-        videoBufferTimeout = getTimeoutForQuality(video, quality);
+        videoBufferTimeout = getTimeoutForQuality(video, quality, config);
         return quality;
     }
 
@@ -463,7 +468,7 @@ public class VideoPlayerController {
         Video video = session.getVideo();
         String videoId = session.getVideoId();
         resolvedQuality = newQuality;
-        videoBufferTimeout = getTimeoutForQuality(video, newQuality);
+        videoBufferTimeout = getTimeoutForQuality(video, newQuality, config);
 
         if (videoView != null) {
             try {
@@ -988,7 +993,7 @@ public class VideoPlayerController {
                     quality = "360";
                 }
                 requestedQuality = quality;
-                int timeout = getTimeoutForQuality(session.getVideo(), quality);
+                int timeout = getTimeoutForQuality(session.getVideo(), quality, config);
                 if (targetInstance != null) {
                     try {
                         if (config.isConvertVideos() && targetInstance instanceof Conversion) {

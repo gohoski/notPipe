@@ -57,6 +57,8 @@
     </string-array>
     <string name="update">Update</string>
     <string name="quality_recommend">For smooth playback, 360p is recommended.</string>
+    <string name="allow_long_hq">Allow 480p+ for videos longer than 1 hour</string>
+    <string name="allow_long_hq_desc">Warning: muxing high-quality streams for videos over an hour is very resource-intensive and may overload shared instances. Playback may also take much longer to start.</string>
     <string name="video_player">Video player</string>
     <string-array name="video_player_">
         <item>Internal</item>

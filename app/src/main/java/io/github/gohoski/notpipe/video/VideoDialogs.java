@@ -178,12 +178,11 @@ public final class VideoDialogs {
             return;
         }
 
-        if (video.length > 3600) {
+        final Config config = ConfigManager.getInstance().getConfig();
+        if (video.length > 3600 && !config.isAllowLongHqVideos()) {
             Toast.makeText(context, R.string.long_360, Toast.LENGTH_LONG).show();
             return;
         }
-
-        final Config config = ConfigManager.getInstance().getConfig();
         String currentQuality = config.getPreferredQuality();
         if (currentQuality == null) {
             currentQuality = "360";

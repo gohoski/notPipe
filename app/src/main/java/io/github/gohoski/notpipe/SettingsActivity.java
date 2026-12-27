@@ -35,6 +35,7 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
     private CheckBox updateInstancesChk, streamPlaybackChk, convertVideosChk, asyncUriChk;
     private CheckBox fullscreenRotateChk;
     private CheckBox hideShortsRecChk, hideShortsSubsChk;
+    private CheckBox allowLongHqChk;
     private EditText shortLengthEdit;
     private Button clearCacheButton;
     private CheckBox autoClearCacheChk;
@@ -97,6 +98,7 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
         fullscreenRotateChk = (CheckBox) findViewById(R.id.fullscreen_rotate_chk);
         hideShortsRecChk = (CheckBox) findViewById(R.id.hide_shorts_rec_chk);
         hideShortsSubsChk = (CheckBox) findViewById(R.id.hide_shorts_subs_chk);
+        allowLongHqChk = (CheckBox) findViewById(R.id.allow_long_hq_chk);
         shortLengthEdit = (EditText) findViewById(R.id.short_length_edit);
 
         hideShortsRecChk.setChecked(config.isHideShortsRecommendations());
@@ -148,6 +150,7 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
         codecSpinner.setSelection(config.getConvertCodec());
         asyncUriChk.setChecked(config.isAsyncSetVideoUri());
         fullscreenRotateChk.setChecked(config.isFullscreenRotateLandscape());
+        allowLongHqChk.setChecked(config.isAllowLongHqVideos());
 
         if (config.isConvertVideos()) {
             qualitySpinner.setEnabled(false);
@@ -306,6 +309,7 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
         config.setFullscreenRotateLandscape(fullscreenRotateChk.isChecked());
         config.setHideShortsRecommendations(hideShortsRecChk.isChecked());
         config.setHideShortsSubscriptions(hideShortsSubsChk.isChecked());
+        config.setAllowLongHqVideos(allowLongHqChk.isChecked());
         config.setAutoClearCache(autoClearCacheChk.isChecked());
         config.setShortLengthSeconds(shortLength);
 

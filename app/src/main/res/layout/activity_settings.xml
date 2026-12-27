@@ -251,6 +251,17 @@
                 android:layout_height="wrap_content"
                 android:text="@string/force_landscape"/>
 
+            <CheckBox
+                android:id="@+id/allow_long_hq_chk"
+                android:layout_width="fill_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/allow_long_hq"/>
+
+            <TextView
+                android:layout_width="fill_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/allow_long_hq_desc"/>
+
             <TextView
                 android:layout_width="fill_parent"
                 android:layout_height="wrap_content"
