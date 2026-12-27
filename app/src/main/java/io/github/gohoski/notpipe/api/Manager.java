@@ -50,6 +50,7 @@ public class Manager {
     private final List<Metadata> metadataInstances;
     private final List<VideoStream> videoInstances; //360p only
     private final List<VideoStream> hqInstances; //high-quality instances (480p+)
+    private final List<VideoStream> allVideoInstances; // Every configured instance, including dead ones, for manual selection
     private final List<Conversion> conversionInstances; // Tracks instances capable of conversion
     private final List<ChannelApi> channelApiInstances; // Tracks instances capable of ChannelApi
 
@@ -61,6 +62,7 @@ public class Manager {
         metadataInstances = new ArrayList<Metadata>();
         videoInstances = new ArrayList<VideoStream>();
         hqInstances = new ArrayList<VideoStream>();
+        allVideoInstances = new ArrayList<VideoStream>();
         conversionInstances = new ArrayList<Conversion>();
         channelApiInstances = new ArrayList<ChannelApi>();
     }
@@ -169,12 +171,14 @@ public class Manager {
             metadataInstances.clear();
             videoInstances.clear();
             hqInstances.clear();
+            allVideoInstances.clear();
             conversionInstances.clear();
             channelApiInstances.clear();
 
             metadataInstances.addAll(newMetadata);
             videoInstances.addAll(newVideo);
             hqInstances.addAll(newHq);
+            allVideoInstances.addAll(newVideo);
             conversionInstances.addAll(newConversion);
             channelApiInstances.addAll(newChannelApi);
 
@@ -597,6 +601,10 @@ public class Manager {
         }
     }
 
+    /**
+     * Removes a dead instance from the automatic fallback pools. It stays in
+     * allVideoInstances so it can still be selected manually in the UI.
+     */
     public void removeDeadInstance(Object instance) {
         if (instance == null) return;
         final String host = getInstanceHost(instance);
@@ -783,11 +791,10 @@ public class Manager {
 
     public List<InstanceInfo> videoInstancesInfo() {
         List<InstanceInfo> result = new ArrayList<InstanceInfo>();
-        List<VideoStream> allKnown = new ArrayList<VideoStream>();
+        List<VideoStream> allKnown;
         List<String> processed = new ArrayList<String>();
         synchronized (lock) {
-            allKnown.addAll(videoInstances);
-            allKnown.addAll(hqInstances);
+            allKnown = new ArrayList<VideoStream>(allVideoInstances);
         }
 
         for (int i = 0; i < allKnown.size(); i++) {
