@@ -77,6 +77,10 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
     private boolean isSearchMode = false;
     private boolean isRecommendations = false;
     private boolean isDestroyedFlag = false;
+    private boolean isResumed = false;
+    private int homeAdapterLayout = 0;
+    private View searchOverlay;
+    private TextView searchPlaceholder;
 
     private TextView meStatus;
     private View meChannelRow;
@@ -181,9 +185,28 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
             } else {
                 layout = R.layout.item_video_noicon;
             }
+            homeAdapterLayout = layout;
             adapter = new VideoAdapter(this, layout, new ArrayList<VideoInfo>());
             setAdapterForView(listView, adapter);
         }
+    }
+
+    private void setHomeVideos(List<VideoInfo> items, int layout) {
+        if (items == null) return;
+        if (adapter == null || homeAdapterLayout != layout) {
+            adapter = new VideoAdapter(context, layout, new ArrayList<VideoInfo>());
+            homeAdapterLayout = layout;
+            if (listView != null) {
+                setAdapterForView(listView, adapter);
+            }
+        }
+        adapter.setNotifyOnChange(false);
+        adapter.clear();
+        for (int i = 0; i < items.size(); i++) {
+            adapter.add(items.get(i));
+        }
+        adapter.notifyDataSetChanged();
+        adapter.setNotifyOnChange(true);
     }
 
     @Override
@@ -201,15 +224,23 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
         // ListView = phones, GridView = tablet
         if (listView instanceof ListView) {
             ListView lv = (ListView) listView;
-            View headerView = getLayoutInflater().inflate(R.layout.header_search, lv, false);
-            lv.addHeaderView(headerView, null, false);
-            lv.setItemsCanFocus(true);
-            searchQuery = (AutoCompleteTextView) headerView.findViewById(R.id.search_query);
-            searchBtn = (ImageButton) headerView.findViewById(R.id.search_btn);
-        } else {
-            searchQuery = (AutoCompleteTextView) findViewById(R.id.search_query);
-            searchBtn = (ImageButton) findViewById(R.id.search_btn);
+            View placeholder = getLayoutInflater().inflate(R.layout.header_search_placeholder, lv, false);
+            lv.addHeaderView(placeholder, null, false);
+            lv.setItemsCanFocus(false);
+            searchPlaceholder = (TextView) placeholder.findViewById(R.id.search_placeholder_text);
+            View searchPlaceholderBtn = placeholder.findViewById(R.id.search_placeholder_btn);
+            searchOverlay = findViewById(R.id.search_overlay);
+            View.OnClickListener openSearch = new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showSearchOverlay();
+                }
+            };
+            if (searchPlaceholder != null) searchPlaceholder.setOnClickListener(openSearch);
+            if (searchPlaceholderBtn != null) searchPlaceholderBtn.setOnClickListener(openSearch);
         }
+        searchQuery = (AutoCompleteTextView) findViewById(R.id.search_query);
+        searchBtn = (ImageButton) findViewById(R.id.search_btn);
         ensureHomeAdapter();
 
         try {
@@ -252,8 +283,14 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
         autoCompleteAdapter.setOnSuggestionsLoadedListener(new AutoCompleteAdapter.OnSuggestionsLoadedListener() {
             @Override
             public void onSuggestionsLoaded() {
-                if (!isDestroyedFlag && searchQuery != null) {
-                    searchQuery.showDropDown();
+                if (!isDestroyedFlag && !isFinishing() && isResumed && searchQuery != null
+                        && searchQuery.hasFocus() && searchQuery.isShown()
+                        && searchQuery.getWindowToken() != null) {
+                    try {
+                        searchQuery.showDropDown();
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                    }
                 }
             }
         });
@@ -265,6 +302,9 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
         } else if (savedInstanceState != null) {
             String query = savedInstanceState.getString(STATE_SEARCH_QUERY);
             if (query != null) searchQuery.setText(query);
+        }
+        if (searchPlaceholder != null) {
+            searchPlaceholder.setText(searchQuery.getText().toString());
         }
         searchQuery.dismissDropDown();
 
@@ -285,7 +325,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
                 String suggestion = (String) parent.getItemAtPosition(position);
                 autoCompleteAdapter.setSearchActive(true);
                 searchQuery.setText(suggestion);
-                hideKeyboard();
+                hideSearchOverlay();
                 searchBtn.performClick();
             }
         });
@@ -294,24 +334,22 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
         searchBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                hideSearchOverlay();
                 final String query = searchQuery.getText().toString().trim();
                 if (query.length() != 0) {
                     String videoId = extractYouTubeId(query);
                     if (videoId != null) {
-                        hideKeyboard();
                         Intent intent = new Intent(MainActivity.this, VideoActivity.class);
                         intent.putExtra("ID", videoId);
                         startActivity(intent);
                         return;
                     }
-                    searchQuery.dismissDropDown();
                     autoCompleteAdapter.setSearchActive(true);
                     isSearchMode = true;
                     noPopular.setVisibility(View.GONE);
                     loading.setVisibility(View.VISIBLE);
                     View emptyView = findViewById(R.id.empty_videos);
                     if (emptyView != null) emptyView.setVisibility(View.GONE);
-                    hideKeyboard();
                     new SearchTask().execute(query);
                 }
             }
@@ -358,6 +396,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
                 layout = R.layout.item_video_noicon;
             }
 
+            homeAdapterLayout = layout;
             adapter = new VideoAdapter(this, layout, videos);
             setAdapterForView(listView, adapter);
         }
@@ -412,6 +451,9 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
             tabHost.setOnTabChangedListener(new TabHost.OnTabChangeListener() {
                 @Override
                 public void onTabChanged(String tabId) {
+                    if (!"home".equals(tabId)) {
+                        hideSearchOverlay();
+                    }
                     if ("subscriptions".equals(tabId)) {
                         loadSubscriptions();
                     } else if ("you".equals(tabId)) {
@@ -595,9 +637,14 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK && event.getRepeatCount() == 0) {
+            if (searchOverlay != null && searchOverlay.getVisibility() == View.VISIBLE) {
+                hideSearchOverlay();
+                return true;
+            }
             if (isSearchMode) {
                 isSearchMode = false;
                 searchQuery.setText("");
+                if (searchPlaceholder != null) searchPlaceholder.setText("");
                 findViewById(R.id.no_popular).setVisibility(View.GONE);
                 findViewById(R.id.loading).setVisibility(View.VISIBLE);
                 View emptyView = findViewById(R.id.empty_videos);
@@ -621,14 +668,75 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
         SearchKeyboard.hideSoftInput(searchQuery);
     }
 
+    private void showSearchOverlay() {
+        if (searchOverlay == null || searchQuery == null) return;
+        searchOverlay.setVisibility(View.VISIBLE);
+        searchQuery.requestFocus();
+        searchQuery.post(new Runnable() {
+            @Override
+            public void run() {
+                if (searchOverlay == null || searchOverlay.getVisibility() != View.VISIBLE) return;
+                SearchKeyboard.showSoftInput(searchQuery);
+            }
+        });
+    }
+
+    private void hideSearchOverlay() {
+        if (searchPlaceholder != null && searchQuery != null) {
+            searchPlaceholder.setText(searchQuery.getText().toString());
+        }
+        if (autoCompleteAdapter != null) {
+            autoCompleteAdapter.cancelPending();
+        }
+        if (searchQuery != null) {
+            try {
+                searchQuery.dismissDropDown();
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            searchQuery.clearFocus();
+        }
+        hideKeyboard();
+        if (searchOverlay != null) {
+            searchOverlay.setVisibility(View.GONE);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        isResumed = false;
+        if (autoCompleteAdapter != null) {
+            autoCompleteAdapter.cancelPending();
+        }
+        if (searchQuery != null) {
+            try {
+                searchQuery.dismissDropDown();
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
-        if (adapter != null) {
-            adapter.notifyDataSetChanged();
+        isResumed = true;
+        if (listView != null && adapter != null) {
+            for (int i = 0; i < listView.getChildCount(); i++) {
+                View child = listView.getChildAt(i);
+                if (child != null) {
+                    adapter.loadImagesForView(child);
+                }
+            }
         }
-        if (subscriptionsAdapter != null) {
-            subscriptionsAdapter.notifyDataSetChanged();
+        if (subscriptionsListView != null && subscriptionsAdapter != null) {
+            for (int i = 0; i < subscriptionsListView.getChildCount(); i++) {
+                View child = subscriptionsListView.getChildAt(i);
+                if (child != null) {
+                    subscriptionsAdapter.loadImagesForView(child);
+                }
+            }
         }
         updateYouTab();
         if (historyLoaded && historyVideos != null) {
@@ -1478,10 +1586,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
                 if (emptyView != null) emptyView.setVisibility(View.GONE);
             } else if (result.videos != null) {
                 videos = result.videos;
-                adapter = new VideoAdapter(MainActivity.this, R.layout.item_video, videos);
-                if (listView != null) {
-                    setAdapterForView(listView, adapter);
-                }
+                setHomeVideos(videos, R.layout.item_video);
                 if (emptyView != null) {
                     if (videos == null || videos.isEmpty()) {
                         emptyView.setVisibility(View.VISIBLE);
@@ -1568,10 +1673,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
                     videos = result.videos;
                     isRecommendations = result.isRecommendations;
                     int layout = result.isRecommendations ? R.layout.item_video : R.layout.item_video_noicon;
-                    adapter = new VideoAdapter(context, layout, videos);
-                    if (listView != null) {
-                        setAdapterForView(listView, adapter);
-                    }
+                    setHomeVideos(videos, layout);
                 }
             }
         }

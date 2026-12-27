@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/search_placeholder_bar"
+    android:layout_width="fill_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:descendantFocusability="afterDescendants">
+
+    <TextView
+        android:id="@+id/search_placeholder_text"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:background="?android:attr/editTextBackground"
+        android:clickable="true"
+        android:focusable="false"
+        android:gravity="center_vertical"
+        android:hint="@android:string/search_go"
+        android:singleLine="true"
+        android:textAppearance="?android:attr/textAppearanceMedium"
+        android:textColor="?android:attr/editTextColor"
+        android:textColorHint="?android:attr/textColorHint"/>
+
+    <ImageButton
+        android:id="@+id/search_placeholder_btn"
+        android:layout_width="wrap_content"
+        android:layout_height="fill_parent"
+        android:src="@android:drawable/ic_menu_search"/>
+</LinearLayout>

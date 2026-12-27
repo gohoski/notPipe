@@ -32,7 +32,7 @@
                 android:layout_width="fill_parent"
                 android:layout_height="fill_parent">
 
-                <!-- ListView fills the screen. Search bar is its scrollable header -->
+                <!-- ListView fills the screen. Placeholder bar is its scrollable header -->
                 <ListView
                     android:id="@+id/videos"
                     android:layout_width="fill_parent"
@@ -42,9 +42,22 @@
                     android:clickable="true"
                     android:choiceMode="none"
                     tools:listitem="@layout/item_video_noicon"
-                    tools:listheader="@layout/header_search"
+                    tools:listheader="@layout/header_search_placeholder"
                     tools:paddingLeft="24dp"
                     tools:paddingRight="24dp"/>
+
+                <!-- Real AutoCompleteTextView lives outside the ListView on phones -->
+                <LinearLayout
+                    android:id="@+id/search_overlay"
+                    android:layout_width="fill_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="top"
+                    android:background="?android:attr/colorBackground"
+                    android:orientation="vertical"
+                    android:clickable="true"
+                    android:visibility="gone">
+                    <include layout="@layout/header_search" />
+                </LinearLayout>
 
                 <!-- Floats transparently on top of the list in the center -->
                 <ProgressBar

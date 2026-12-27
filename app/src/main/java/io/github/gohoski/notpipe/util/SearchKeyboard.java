@@ -31,6 +31,12 @@ public final class SearchKeyboard {
         }
     }
 
+    public static void showSoftInput(View field) {
+        if (NotPipe.SDK >= 3 && field != null) {
+            Api3.showSoftInput(field);
+        }
+    }
+
     public static void hideSoftInput(View field) {
         if (NotPipe.SDK >= 3 && field != null) {
             Api3.hideSoftInput(field);
@@ -51,6 +57,14 @@ public final class SearchKeyboard {
                     return false;
                 }
             });
+        }
+
+        static void showSoftInput(View field) {
+            InputMethodManager inputMethod = (InputMethodManager) field.getContext()
+                    .getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (inputMethod != null) {
+                inputMethod.showSoftInput(field, 0);
+            }
         }
 
         static void hideSoftInput(View field) {

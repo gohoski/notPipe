@@ -25,6 +25,7 @@ public class AutoCompleteAdapter extends BaseAdapter implements Filterable {
     private Handler handler = new Handler();
     private List<String> suggestions = new ArrayList<String>();
     private boolean searchActive = false;
+    private int requestToken = 0;
     private Runnable pendingRequest;
     private OnSuggestionsLoadedListener listener;
 
@@ -53,11 +54,12 @@ public class AutoCompleteAdapter extends BaseAdapter implements Filterable {
 
     public void requestSuggestions(final String query) {
         cancelPending();
+        final int token = requestToken;
         if (searchActive || query == null || query.length() < 2) return;
         pendingRequest = new Runnable() {
             @Override
             public void run() {
-                if (searchActive) return;
+                if (searchActive || token != requestToken) return;
                 new Thread(new Runnable() {
                     @Override
                     public void run() {
@@ -67,13 +69,12 @@ public class AutoCompleteAdapter extends BaseAdapter implements Filterable {
                             handler.post(new Runnable() {
                                 @Override
                                 public void run() {
-                                    if (!searchActive) {
-                                        suggestions.clear();
-                                        for (String r : results) suggestions.add(Utils.stripEmoji(r));
-                                        notifyDataSetChanged();
-                                        if (listener != null && !results.isEmpty()) {
-                                            listener.onSuggestionsLoaded();
-                                        }
+                                    if (searchActive || token != requestToken) return;
+                                    suggestions.clear();
+                                    for (String r : results) suggestions.add(Utils.stripEmoji(r));
+                                    notifyDataSetChanged();
+                                    if (listener != null && !results.isEmpty()) {
+                                        listener.onSuggestionsLoaded();
                                     }
                                 }
                             });
@@ -87,7 +88,8 @@ public class AutoCompleteAdapter extends BaseAdapter implements Filterable {
         handler.postDelayed(pendingRequest, DEBOUNCE_DELAY);
     }
 
-    private void cancelPending() {
+    public void cancelPending() {
+        requestToken++;
         if (pendingRequest != null) {
             handler.removeCallbacks(pendingRequest);
             pendingRequest = null;
