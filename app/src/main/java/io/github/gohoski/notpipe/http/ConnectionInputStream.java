@@ -12,10 +12,12 @@ import java.net.HttpURLConnection;
 class ConnectionInputStream extends InputStream {
     private final InputStream inputStream;
     private final HttpURLConnection connection;
+    private final int statusCode;
 
-    ConnectionInputStream(InputStream inputStream, HttpURLConnection connection) {
+    ConnectionInputStream(InputStream inputStream, HttpURLConnection connection, int statusCode) {
         this.inputStream = inputStream;
         this.connection = connection;
+        this.statusCode = statusCode;
     }
 
     @Override
@@ -72,5 +74,12 @@ class ConnectionInputStream extends InputStream {
      */
     public long getContentLength() {
         return connection.getContentLength();
+    }
+
+    /**
+     * Returns the HTTP status code of the response
+     */
+    public int getStatusCode() {
+        return statusCode;
     }
 }

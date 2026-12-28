@@ -104,7 +104,7 @@ public class HttpClient {
             }
 
             if (status >= 200 && status < 300) {
-                return new ConnectionInputStream(connection.getInputStream(), connection);
+                return new ConnectionInputStream(connection.getInputStream(), connection, status);
             } else {
                 InputStream errorStream = connection.getErrorStream();
                 String errorBody = streamToString(errorStream);
@@ -119,6 +119,32 @@ public class HttpClient {
                 connection.disconnect();
             }
             throw e;
+        }
+    }
+
+    /**
+     * Probes the request and returns the final HTTP status code without reading
+     * the response body. Redirects are followed like a normal GET request and
+     * the connection is closed immediately after the headers are received.
+     *
+     * @param request The request to probe (for example a Range-limited GET)
+     * @param timeout Read timeout in milliseconds
+     * @return The HTTP status code (always in the 2xx range on success)
+     * @throws HttpException when the server responds with a non-2xx status
+     * @throws IOException on network errors
+     */
+    public static int probeStatus(HttpRequest request, int timeout) throws IOException {
+        InputStream in = null;
+        try {
+            in = execute(request, timeout);
+            if (in instanceof ConnectionInputStream) {
+                return ((ConnectionInputStream) in).getStatusCode();
+            }
+            return 200;
+        } finally {
+            if (in != null) {
+                try { in.close(); } catch (IOException ignored) {}
+            }
         }
     }
 

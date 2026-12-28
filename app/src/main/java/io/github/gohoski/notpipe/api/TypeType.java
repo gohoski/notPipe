@@ -306,7 +306,7 @@ public class TypeType implements Metadata, VideoStream, ChannelApi {
         }
         try {
             String extracted = extractId(arr.getObject(0).getString("uploaderUrl"));
-            if (extracted != null && extracted.length() >= 24)
+            if (extracted.length() >= 24)
                 id = extracted;
         } catch(Exception e) { e.printStackTrace(); }
         return new Channel(id, json.getString("name"), proxyUrl(json.getString("avatarUrl")),

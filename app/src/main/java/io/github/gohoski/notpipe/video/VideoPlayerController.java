@@ -31,6 +31,7 @@ import io.github.gohoski.notpipe.R;
 import io.github.gohoski.notpipe.Utils;
 import io.github.gohoski.notpipe.api.Codec;
 import io.github.gohoski.notpipe.api.Conversion;
+import io.github.gohoski.notpipe.api.InvidiousCompanion;
 import io.github.gohoski.notpipe.api.Manager;
 import io.github.gohoski.notpipe.api.Metadata;
 import io.github.gohoski.notpipe.api.VideoStream;
@@ -81,6 +82,11 @@ public class VideoPlayerController {
 
     private ResolveStreamTask resolveStreamTask;
     private DownloadVideoTask downloadVideoTask;
+
+    private InvidiousProbeTask invidiousProbeTask;
+    private String invidiousProbeUrl = null;
+    private String resolvedMetadataUrl = null;
+    private boolean pendingMetadataPlay = false;
 
     // Retry Handler and Runnable to manage automated recovery on I/O errors (1, -1004)
     private final Handler retryHandler = new Handler();
@@ -148,7 +154,11 @@ public class VideoPlayerController {
         resolvedQuality = determineQuality();
         final String quality = resolvedQuality;
         if (!VideoCache.hasValidStream(videoId, quality)) {
-            if (config.isConvertVideos() || !"360".equals(quality) || video.videoUrl == null || video.videoUrl.length() == 0) {
+            if (isMetadataUrlPlayback(quality, video)) {
+                isUsingMetadataUrl = true;
+                listener.onPlaybackHostChanged(api.getHost());
+                startInvidiousProbeIfNeeded(video);
+            } else {
                 isUsingMetadataUrl = false;
                 if (videoStream == null) {
                     videoStream = selectVideoStream(quality);
@@ -156,9 +166,6 @@ public class VideoPlayerController {
                 if (videoStream != null) {
                     listener.onPlaybackHostChanged(videoStream.getHost());
                 }
-            } else {
-                isUsingMetadataUrl = true;
-                listener.onPlaybackHostChanged(api.getHost());
             }
         } else {
             videoStream = VideoCache.getVideoStreamInstance();
@@ -236,6 +243,8 @@ public class VideoPlayerController {
 
         if (resolveStreamTask != null) resolveStreamTask.cancel(true);
         if (downloadVideoTask != null) downloadVideoTask.cancel(true);
+        if (invidiousProbeTask != null) invidiousProbeTask.cancel(true);
+        pendingMetadataPlay = false;
     }
 
     public void saveState(Bundle outState) {
@@ -283,7 +292,7 @@ public class VideoPlayerController {
      * High-quality streams for videos longer than an hour get a significantly
      * extended timeout when the user has explicitly allowed them.
      */
-    public static int getTimeoutForQuality(Video video, String quality, Config config) {
+    static int getTimeoutForQuality(Video video, String quality, Config config) {
         if (video == null || "360".equals(quality)) {
             return 60000;
         } else if (video.length > 3600 && config != null && config.isAllowLongHqVideos()) {
@@ -370,6 +379,115 @@ public class VideoPlayerController {
         if (thumbnail != null) thumbnail.setVisibility(View.INVISIBLE); // Keep it INVISIBLE to maintain bounding box size
     }
 
+    private boolean isMetadataUrlPlayback(String quality, Video video) {
+        return !session.getConfig().isConvertVideos()
+                && "360".equals(quality)
+                && video != null
+                && video.videoUrl != null
+                && video.videoUrl.length() > 0;
+    }
+
+    private boolean needsInvidiousProbe(Video video) {
+        return video != null
+                && video.videoUrl != null
+                && video.videoUrl.length() > 0
+                && "Invidious".equals(session.getApi().getName());
+    }
+
+    private void startInvidiousProbeIfNeeded(Video video) {
+        if (!needsInvidiousProbe(video)) return;
+        final String url = video.videoUrl;
+        if (url.equals(invidiousProbeUrl) && (invidiousProbeTask != null || resolvedMetadataUrl != null)) {
+            return;
+        }
+        if (invidiousProbeTask != null) {
+            invidiousProbeTask.cancel(true);
+        }
+        invidiousProbeUrl = url;
+        resolvedMetadataUrl = null;
+        invidiousProbeTask = new InvidiousProbeTask(url);
+        invidiousProbeTask.execute();
+    }
+
+    /**
+     * Starts playback from the metadata-provided 360p URL, waiting for the
+     * Invidious companion probe to finish when it is still running.
+     *
+     * @return true when playback was started, false when it was deferred
+     */
+    private boolean playMetadataUrl(Video video) {
+        if (video == null || video.videoUrl == null || video.videoUrl.length() == 0) return false;
+        isUsingMetadataUrl = true;
+        if (needsInvidiousProbe(video)) {
+            if (invidiousProbeTask != null && video.videoUrl.equals(invidiousProbeUrl)) {
+                pendingMetadataPlay = true;
+                return false;
+            }
+            if (resolvedMetadataUrl == null || invidiousProbeUrl == null
+                    || !video.videoUrl.equals(invidiousProbeUrl)) {
+                startInvidiousProbeIfNeeded(video);
+                pendingMetadataPlay = true;
+                return false;
+            }
+            videoUrl = resolvedMetadataUrl;
+        } else {
+            videoUrl = video.videoUrl;
+        }
+        VideoCache.putStream(session.getVideoId(), videoUrl, "360", null);
+        proceedPlay(videoUrl);
+        return true;
+    }
+
+    private class InvidiousProbeTask extends LegacyTask<String, Void, String> {
+        private final String originalUrl;
+
+        InvidiousProbeTask(String originalUrl) {
+            this.originalUrl = originalUrl;
+        }
+
+        @Override
+        protected String doInBackground(String... params) {
+            return InvidiousCompanion.resolvePlayableUrl(originalUrl, "metadata(" + session.getVideoId() + ")");
+        }
+
+        @Override
+        protected void onPostExecute(String result) {
+            if (isCancelled()) return;
+            if (invidiousProbeTask != this) return;
+            invidiousProbeTask = null;
+            resolvedMetadataUrl = (result != null && result.length() > 0) ? result : originalUrl;
+            if (pendingMetadataPlay) {
+                pendingMetadataPlay = false;
+                Video video = session.getVideo();
+                if (video != null) {
+                    playMetadataUrl(video);
+                }
+            }
+        }
+
+        @Override
+        protected void onCancelled() {
+            if (invidiousProbeTask == this) {
+                invidiousProbeTask = null;
+            }
+        }
+
+        @Override
+        protected void onError(Throwable error) {
+            super.onError(error);
+            if (invidiousProbeTask != this) return;
+            invidiousProbeTask = null;
+            resolvedMetadataUrl = originalUrl;
+            if (pendingMetadataPlay) {
+                pendingMetadataPlay = false;
+                Video video = session.getVideo();
+                if (video != null) {
+                    playMetadataUrl(video);
+                }
+            }
+        }
+    }
+
     private VideoStream selectVideoStream(String quality) {
         List<VideoStream> targetList = "360".equals(quality)
                 ? Manager.getInstance().getVideoInstances()
@@ -414,28 +532,27 @@ public class VideoPlayerController {
             public void run() {
                 final String runQuality = resolvedQuality != null ? resolvedQuality : "360";
                 updateProgressMessage(runQuality);
+                pendingMetadataPlay = false;
                 if (VideoCache.hasValidStream(videoId, runQuality)) {
                     videoUrl = VideoCache.getStreamUrl();
                     videoStream = VideoCache.getVideoStreamInstance();
                     proceedPlay(videoUrl);
                     return;
                 }
-                if (config.isConvertVideos() || !"360".equals(runQuality) || video.videoUrl == null || video.videoUrl.length() == 0) {
+                if (isMetadataUrlPlayback(runQuality, video)) {
+                    playMetadataUrl(video);
+                } else {
                     isUsingMetadataUrl = false;
                     if (videoStream == null) videoStream = selectVideoStream(runQuality);
                     resolveStreamTask = new ResolveStreamTask(videoStream, runQuality);
                     resolveStreamTask.execute(videoId, runQuality);
-                } else {
-                    isUsingMetadataUrl = true;
-                    videoUrl = video.videoUrl;
-                    VideoCache.putStream(videoId, videoUrl, "360", null);
-                    proceedPlay(videoUrl);
                 }
             }
         });
     }
 
     public void switchStreamInstance(Manager.InstanceInfo info) {
+        pendingMetadataPlay = false;
         videoStream = info.instance;
         listener.onPlaybackHostChanged(info.host);
 
@@ -468,6 +585,7 @@ public class VideoPlayerController {
         Video video = session.getVideo();
         String videoId = session.getVideoId();
         resolvedQuality = newQuality;
+        pendingMetadataPlay = false;
         videoBufferTimeout = getTimeoutForQuality(video, newQuality, config);
 
         if (videoView != null) {
@@ -503,7 +621,9 @@ public class VideoPlayerController {
                 return;
             }
 
-            if (config.isConvertVideos() || !"360".equals(newQuality) || video.videoUrl == null || video.videoUrl.length() == 0) {
+            if (isMetadataUrlPlayback(newQuality, video)) {
+                playMetadataUrl(video);
+            } else {
                 isUsingMetadataUrl = false;
 
                 if (videoStream == null) {
@@ -512,11 +632,6 @@ public class VideoPlayerController {
 
                 resolveStreamTask = new ResolveStreamTask(videoStream, newQuality);
                 resolveStreamTask.execute(videoId, newQuality);
-            } else {
-                isUsingMetadataUrl = true;
-                videoUrl = video.videoUrl;
-                VideoCache.putStream(videoId, videoUrl, "360", videoStream);
-                proceedPlay(videoUrl);
             }
         }
     }
@@ -1083,9 +1198,8 @@ public class VideoPlayerController {
                     /*resolvedQuality = "360";*/
                     videoBufferTimeout = 60000;
                     if (video != null && video.videoUrl != null && video.videoUrl.length() > 0) {
-                        isUsingMetadataUrl = true;
                         listener.onPlaybackHostChanged(session.getApi().getHost());
-                        proceedPlay(video.videoUrl);
+                        playMetadataUrl(video);
                     } else {
                         isUsingMetadataUrl = false;
                         resolveStreamTask = new ResolveStreamTask(null, "360");

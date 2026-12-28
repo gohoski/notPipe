@@ -14,6 +14,7 @@ import java.io.IOException;
 import io.github.gohoski.notpipe.R;
 import io.github.gohoski.notpipe.Utils;
 import io.github.gohoski.notpipe.api.ContentUnavailableException;
+import io.github.gohoski.notpipe.api.InvidiousCompanion;
 import io.github.gohoski.notpipe.api.Manager;
 import io.github.gohoski.notpipe.api.VideoStream;
 import io.github.gohoski.notpipe.config.Config;
@@ -94,6 +95,9 @@ public class VideoDownloadTask extends LegacyTask<String, Integer, File> {
             } else if ("360".equals(quality)) {
                 if (video != null && video.videoUrl != null && video.videoUrl.length() > 0) {
                     streamUrl = video.videoUrl;
+                    if ("Invidious".equals(session.getApi().getName())) {
+                        streamUrl = InvidiousCompanion.resolvePlayableUrl(streamUrl, "download(" + targetVideoId + ")");
+                    }
                 } else {
                     VideoStream stream = Manager.getInstance().resolveVideoStream(session.getApi());
                     if (stream != null) {

@@ -125,7 +125,8 @@ class Invidious implements Metadata, VideoStream {
         //Invidious will be disabled for non-360p via the Manager
         HttpRequest req = new HttpRequest(baseUrl, "/api/v1/videos/"+id+"?local=true");
         JSONObject json = JSON.getObject(HttpClient.executeToString(req));
-        return Utils.parseUrl(baseUrl, json.getArray("formatStreams").getObject(0).getString("url"));
+        return InvidiousCompanion.resolvePlayableUrl(
+                Utils.parseUrl(baseUrl, json.getArray("formatStreams").getObject(0).getString("url")),"videoUrl(" + id + ")");
     }
 
     @Override public List<Comment> getComments(String id) throws IOException {
