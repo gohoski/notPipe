@@ -416,6 +416,7 @@ public class VideoPlayerController {
      * @return true when playback was started, false when it was deferred
      */
     private boolean playMetadataUrl(Video video) {
+        if (session.getConfig().isConvertVideos()) return false;
         if (video == null || video.videoUrl == null || video.videoUrl.length() == 0) return false;
         isUsingMetadataUrl = true;
         if (needsInvidiousProbe(video)) {
@@ -502,9 +503,7 @@ public class VideoPlayerController {
                     convInstances.add(vs);
                 }
             }
-            if (!convInstances.isEmpty()) {
-                targetList = convInstances;
-            }
+            targetList = convInstances;
         }
 
         // Reuse the Metadata instance as the stream source whenever possible,
@@ -1109,9 +1108,12 @@ public class VideoPlayerController {
                 }
                 requestedQuality = quality;
                 int timeout = getTimeoutForQuality(session.getVideo(), quality, config);
+                if (config.isConvertVideos() && targetInstance != null && !(targetInstance instanceof Conversion)) {
+                    targetInstance = null;
+                }
                 if (targetInstance != null) {
                     try {
-                        if (config.isConvertVideos() && targetInstance instanceof Conversion) {
+                        if (config.isConvertVideos()) {
                             if (isCancelled()) return null;
                             return ((Conversion) targetInstance).getConvUrl(id, Codec.fromIndex(config.getConvertCodec()));
                         }
@@ -1197,7 +1199,7 @@ public class VideoPlayerController {
                     Toast.makeText(activity, R.string.no_quality, Toast.LENGTH_SHORT).show();
                     /*resolvedQuality = "360";*/
                     videoBufferTimeout = 60000;
-                    if (video != null && video.videoUrl != null && video.videoUrl.length() > 0) {
+                    if (!config.isConvertVideos() && video != null && video.videoUrl != null && video.videoUrl.length() > 0) {
                         listener.onPlaybackHostChanged(session.getApi().getHost());
                         playMetadataUrl(video);
                     } else {

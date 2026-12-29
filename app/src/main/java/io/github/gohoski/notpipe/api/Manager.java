@@ -57,6 +57,15 @@ public class Manager {
     private final Hashtable<String, Long> failureCooldowns = new Hashtable<String, Long>();
     private final Hashtable<String, Boolean> notifiedDeadHosts = new Hashtable<String, Boolean>();
 
+    /**
+     * Exposed on stateful fallback proxies so the active backing instance can be
+     * read without relying on Proxy.getInvocationHandler(), which returns null
+     * on Android 1.0.
+     */
+    public interface StatefulProxy {
+        Object getCurrentInstance();
+    }
+
     private Manager() {
         random = new Random();
         metadataInstances = new ArrayList<Metadata>();
@@ -384,59 +393,66 @@ public class Manager {
     }
 
     public String getConvUrl(String videoId, String quality, Codec codec, VideoStream[] successfulInstance, InstanceAttemptListener attemptListener) throws IOException {
-        if (configManager.getConfig().isConvertVideos()) {
-            List<Conversion> targetConvList;
+        if (!configManager.getConfig().isConvertVideos()) {
+            return getVideoUrl(videoId, quality, HttpClient.CONVERSION_TIMEOUT, successfulInstance, attemptListener);
+        }
+
+        List<Conversion> targetConvList;
+        synchronized (lock) {
+            targetConvList = new ArrayList<Conversion>(conversionInstances);
+        }
+        if (targetConvList.isEmpty()) {
+            reloadInstances();
             synchronized (lock) {
                 targetConvList = new ArrayList<Conversion>(conversionInstances);
             }
             if (targetConvList.isEmpty()) {
-                reloadInstances();
-                synchronized (lock) {
-                    targetConvList = new ArrayList<Conversion>(conversionInstances);
-                }
-                if (targetConvList.isEmpty()) {
-                    throw new IOException("No conversion instances available");
-                }
-            }
-
-            targetConvList = orderCandidates(targetConvList);
-
-            for (int i = 0; i < targetConvList.size(); i++) {
-                Conversion currentInstance = targetConvList.get(i);
-                if (attemptListener != null && currentInstance instanceof VideoStream) {
-                    attemptListener.onInstanceAttempt((VideoStream) currentInstance);
-                }
-                try {
-                    String url = currentInstance.getConvUrl(videoId, codec);
-                    if (url == null || url.trim().length() == 0) {
-                        throw new IOException("Conversion instance returned an empty video URL");
-                    }
-                    if (successfulInstance != null && successfulInstance.length > 0 && currentInstance instanceof VideoStream) {
-                        successfulInstance[0] = (VideoStream) currentInstance;
-                    }
-                    return url;
-                } catch (ContentUnavailableException e) {
-                    throw e;
-                } catch (VideoTooLongException e) {
-                    throw e;
-                } catch (Exception e) {
-                    reportInstanceFailureInternal(currentInstance, e);
-                }
+                throw new IOException("No conversion instances available");
             }
         }
 
-        // Fall back to standard stream URLs if conversion is disabled or if all conversion attempts fail
-        return getVideoUrl(videoId, quality, HttpClient.CONVERSION_TIMEOUT, successfulInstance, attemptListener);
+        targetConvList = orderCandidates(targetConvList);
+
+        Throwable lastError = null;
+        for (int i = 0; i < targetConvList.size(); i++) {
+            Conversion currentInstance = targetConvList.get(i);
+            if (attemptListener != null && currentInstance instanceof VideoStream) {
+                attemptListener.onInstanceAttempt((VideoStream) currentInstance);
+            }
+            try {
+                String url = currentInstance.getConvUrl(videoId, codec);
+                if (url == null || url.trim().length() == 0) {
+                    throw new IOException("Conversion instance returned an empty video URL");
+                }
+                if (successfulInstance != null && successfulInstance.length > 0 && currentInstance instanceof VideoStream) {
+                    successfulInstance[0] = (VideoStream) currentInstance;
+                }
+                return url;
+            } catch (ContentUnavailableException e) {
+                throw e;
+            } catch (VideoTooLongException e) {
+                throw e;
+            } catch (Exception e) {
+                reportInstanceFailureInternal(currentInstance, e);
+                lastError = e;
+            }
+        }
+
+        if (lastError != null) {
+            if (lastError instanceof IOException) throw (IOException) lastError;
+            if (lastError instanceof RuntimeException) throw (RuntimeException) lastError;
+        }
+        throw new IOException("All conversion instances failed");
     }
 
     /**
-     Updates a dynamic proxy that retains one instance for the lifespan of the Activity.
+     * Creates a dynamic proxy that retains one instance for the lifespan of the Activity.
      */
     @SuppressWarnings("unchecked")
     private <T> T createStatefulFallbackProxy(final Class<T> interfaceClass, final List<T> pool) {
         return (T) Proxy.newProxyInstance(
                 interfaceClass.getClassLoader(),
-                new Class<?>[]{ interfaceClass },
+                new Class<?>[]{ interfaceClass, StatefulProxy.class },
                 new StatefulFallbackHandler<T>(interfaceClass, pool)
         );
     }
@@ -452,10 +468,6 @@ public class Manager {
         StatefulFallbackHandler(Class<T> interfaceClass, List<T> pool) {
             this.interfaceClass = interfaceClass;
             this.pool = pool;
-        }
-
-        Object getCurrentInstance() {
-            return currentInstance;
         }
 
         private List<T> snapshotPool() {
@@ -488,47 +500,53 @@ public class Manager {
         }
 
         @Override
-        public synchronized Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
-            List<T> localPool = snapshotPool();
-            Throwable lastError = null;
+        public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
+            if (method.getDeclaringClass() == StatefulProxy.class) {
+                return currentInstance;
+            }
 
-            while (!localPool.isEmpty()) {
-                if (currentInstance == null || !localPool.contains(currentInstance)) {
-                    currentInstance = chooseInstance(localPool);
-                }
-                if (currentInstance == null) break;
+            synchronized (this) {
+                List<T> localPool = snapshotPool();
+                Throwable lastError = null;
 
-                try {
-                    return method.invoke(currentInstance, args);
-                } catch (InvocationTargetException e) {
-                    Throwable cause = e.getCause();
-                    if (cause instanceof ContentUnavailableException
-                            || cause instanceof FileNotFoundException
-                            || cause instanceof VideoTooLongException
-                            || cause instanceof Error) {
-                        throw cause;
+                while (!localPool.isEmpty()) {
+                    if (currentInstance == null || !localPool.contains(currentInstance)) {
+                        currentInstance = chooseInstance(localPool);
                     }
-                    lastError = cause != null ? cause : e;
-                    localPool.remove(currentInstance);
-                    reportInstanceFailureInternal(currentInstance, lastError);
-                    currentInstance = null;
+                    if (currentInstance == null) break;
+
+                    try {
+                        return method.invoke(currentInstance, args);
+                    } catch (InvocationTargetException e) {
+                        Throwable cause = e.getCause();
+                        if (cause instanceof ContentUnavailableException
+                                || cause instanceof FileNotFoundException
+                                || cause instanceof VideoTooLongException
+                                || cause instanceof Error) {
+                            throw cause;
+                        }
+                        lastError = cause != null ? cause : e;
+                        localPool.remove(currentInstance);
+                        reportInstanceFailureInternal(currentInstance, lastError);
+                        currentInstance = null;
+                    }
                 }
-            }
 
-            boolean poolEmpty;
-            synchronized (lock) {
-                poolEmpty = pool.isEmpty();
-            }
-            if (poolEmpty) {
-                reloadInstances();
-                showConnectionErrorToast();
-            }
+                boolean poolEmpty;
+                synchronized (lock) {
+                    poolEmpty = pool.isEmpty();
+                }
+                if (poolEmpty) {
+                    reloadInstances();
+                    showConnectionErrorToast();
+                }
 
-            if (lastError != null) {
-                if (lastError instanceof RuntimeException) throw (RuntimeException) lastError;
-                throw lastError;
+                if (lastError != null) {
+                    if (lastError instanceof RuntimeException) throw (RuntimeException) lastError;
+                    throw lastError;
+                }
+                throw new IOException("No available instances left for " + interfaceClass.getSimpleName());
             }
-            throw new IOException("No available instances left for " + interfaceClass.getSimpleName());
         }
     }
 
@@ -537,10 +555,8 @@ public class Manager {
      * or null when the given object is not such a proxy or hasn't served a request yet.
      */
     public Object getCurrentInstance(Object proxy) {
-        if (proxy == null || !Proxy.isProxyClass(proxy.getClass())) return null;
-        InvocationHandler handler = Proxy.getInvocationHandler(proxy);
-        if (handler instanceof StatefulFallbackHandler) {
-            return ((StatefulFallbackHandler) handler).getCurrentInstance();
+        if (proxy instanceof StatefulProxy) {
+            return ((StatefulProxy) proxy).getCurrentInstance();
         }
         return null;
     }
@@ -647,15 +663,12 @@ public class Manager {
 
     private static String getInstanceHost(Object instance) {
         if (instance == null) return null;
-        if (Proxy.isProxyClass(instance.getClass())) {
-            InvocationHandler handler = Proxy.getInvocationHandler(instance);
-            if (handler instanceof StatefulFallbackHandler) {
-                Object current = ((StatefulFallbackHandler) handler).getCurrentInstance();
-                if (current == null) {
-                    return null;
-                }
-                instance = current;
+        if (instance instanceof StatefulProxy) {
+            Object current = ((StatefulProxy) instance).getCurrentInstance();
+            if (current == null) {
+                return null;
             }
+            instance = current;
         }
         try {
             Object result = instance.getClass().getMethod("getHost").invoke(instance);
